@@ -1,0 +1,8 @@
+numpy
+scipy
+pandas
+matplotlib
+ijson
+pytest
+jupyter
+ipykernel
