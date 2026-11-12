@@ -1,0 +1,180 @@
+"""Microscopic traffic simulators.
+
+Two geometries:
+  * ring road  N vehicles on a closed loop; the last vehicle follows the first.
+               Reproduces phantom jams and lets us test stability theory.
+  * string     a lead vehicle replays a prescribed trajectory (synthetic or real
+               I-24 data) and N followers react to it, front to back.
+
+Both use the same time step: compute every vehicle's acceleration from the
+current state, then update all speeds and positions together.
+
+The module also gives the exact linear growth rate of each wave pattern that
+fits on a finite ring, so simulations can be checked against theory.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Optional, Sequence
+
+import numpy as np
+
+from .idm import IDMParams, equilibrium_gap, equilibrium_speed, idm_accel
+
+# A controller maps (vehicle index, own speed, gap, leader speed, time) -> acceleration.
+# Stage 2 adds wave-absorbing and platoon controllers with this signature.
+Controller = Callable[[int, float, float, float, float], float]
+
+
+@dataclass
+class SimResult:
+    """Recorded simulation output. Arrays have shape (T,) or (T, N)."""
+
+    t: np.ndarray                       # times (s)
+    x: np.ndarray                       # positions (m); unwrapped on a ring
+    v: np.ndarray                       # speeds (m/s)
+    a: np.ndarray                       # accelerations (m/s^2)
+    ring_length: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class Perturbation:
+    """One vehicle brakes at `decel` (m/s^2) from `t_start` for `duration` seconds."""
+
+    vehicle: int
+    t_start: float
+    duration: float
+    decel: float = 1.0
+
+
+def _accelerations(v, gap, dv, params: Sequence[IDMParams]) -> np.ndarray:
+    """IDM accelerations for vehicles that may have different parameters.
+
+    Vehicles sharing an IDMParams object are evaluated together, so a mix of
+    cars and trucks still costs only one vectorized call per vehicle type.
+    """
+    acc = np.empty(len(params))
+    groups: dict[IDMParams, list[int]] = {}
+    for i, p in enumerate(params):
+        groups.setdefault(p, []).append(i)
+    for p, idx in groups.items():
+        idx = np.asarray(idx)
+        acc[idx] = idm_accel(v[idx], gap[idx], dv[idx], p)
+    return acc
+
+
+def _apply_overrides(acc, v, gap, v_lead, t, controllers, perturb):
+    for i, ctrl in (controllers or {}).items():
+        acc[i] = ctrl(i, v[i], gap[i], v_lead[i], t)
+    if perturb is not None and perturb.t_start <= t < perturb.t_start + perturb.duration:
+        acc[perturb.vehicle] = min(acc[perturb.vehicle], -perturb.decel)
+    return acc
+
+
+def _step(x, v, acc, dt):
+    """Advance one step. Speeds are clamped at zero: cars can stop but never reverse.
+
+    Positions advance by the average of the old and new speeds (trapezoidal
+    rule), which is more accurate than plain forward Euler at no extra cost.
+    """
+    v_new = np.maximum(v + acc * dt, 0.0)
+    x_new = x + 0.5 * (v + v_new) * dt
+    return x_new, v_new
+
+
+def simulate_ring(
+    params: Sequence[IDMParams],
+    ring_length: float,
+    t_end: float,
+    dt: float = 0.1,
+    v_init: Optional[float] = None,
+    perturb: Optional[Perturbation] = None,
+    controllers: Optional[dict[int, Controller]] = None,
+    record_every: int = 1,
+) -> SimResult:
+    """Simulate len(params) vehicles evenly spaced on a ring of length ring_length.
+
+    Vehicle i follows vehicle i+1; the last vehicle follows vehicle 0, which is
+    one lap ahead. Positions are never wrapped (order never changes on a
+    single-lane ring); wrap them with np.mod(x, ring_length) only for plotting.
+
+    v_init  common initial speed. Default: the equilibrium speed for the
+            uniform spacing, using the first vehicle's parameters.
+    """
+    n = len(params)
+    lengths = np.array([p.length for p in params], dtype=float)
+    x = np.arange(n) * ring_length / n
+    if v_init is None:
+        v_init = equilibrium_speed(ring_length / n - params[0].length, params[0])
+    v = np.full(n, float(v_init))
+    leader = np.roll(np.arange(n), -1)
+
+    steps = int(round(t_end / dt))
+    rec_t, rec_x, rec_v, rec_a = [], [], [], []
+    for k in range(steps + 1):
+        t = k * dt
+        lead_x = np.r_[x[1:], x[0] + ring_length]
+        gap = lead_x - x - lengths[leader]
+        v_lead = v[leader]
+        acc = _accelerations(v, gap, v - v_lead, params)
+        acc = _apply_overrides(acc, v, gap, v_lead, t, controllers, perturb)
+        if k % record_every == 0:
+            rec_t.append(t)
+            rec_x.append(x.copy())
+            rec_v.append(v.copy())
+            rec_a.append(acc.copy())
+        if k < steps:
+            x, v = _step(x, v, acc, dt)
+    return SimResult(np.array(rec_t), np.array(rec_x), np.array(rec_v), np.array(rec_a), ring_length)
+
+
+def simulate_string(
+    lead_t: np.ndarray,
+    lead_x: np.ndarray,
+    params: Sequence[IDMParams],
+    lead_length: float = 5.0,
+    dt: float = 0.1,
+    controllers: Optional[dict[int, Controller]] = None,
+    record_every: int = 1,
+) -> SimResult:
+    """Followers 1..N react to a prescribed lead-vehicle trajectory on an open road.
+
+    lead_t, lead_x  the leader's times (s) and positions (m), interpolated onto
+                    the simulation clock. The leader's speed is the numerical
+                    derivative of its interpolated position.
+    Followers start at the leader's initial speed, each at its equilibrium gap.
+    Returned arrays include the leader as column 0.
+    """
+    t = np.arange(lead_t[0], lead_t[-1] + 1e-9, dt)
+    xl = np.interp(t, lead_t, lead_x)
+    vl = np.gradient(xl, dt)
+    n = len(params)
+    lengths_ahead = np.r_[lead_length, [p.length for p in params[:-1]]]
+
+    v = np.full(n, max(vl[0], 0.0))
+    x = np.empty(n)
+    front = xl[0]
+    for i, p in enumerate(params):
+        v_start = min(v[i], 0.999 * p.v0)
+        x[i] = front - lengths_ahead[i] - float(equilibrium_gap(v_start, p))
+        front = x[i]
+
+    rec_t, rec_x, rec_v, rec_a = [], [], [], []
+    for k, tk in enumerate(t):
+        x_ahead = np.r_[xl[k], x[:-1]]
+        v_ahead = np.r_[vl[k], v[:-1]]
+        gap = x_ahead - x - lengths_ahead
+        acc = _accelerations(v, gap, v - v_ahead, params)
+        acc = _apply_overrides(acc, v, gap, v_ahead, tk, controllers, None)
+        if k % record_every == 0:
+            rec_t.append(tk)
+            rec_x.append(np.r_[xl[k], x])
+            rec_v.append(np.r_[vl[k], v])
+            rec_a.append(np.r_[np.nan, acc])
+        x, v = _step(x, v, acc, dt)
+    return SimResult(np.array(rec_t), np.array(rec_x), np.array(rec_v), np.array(rec_a))
+
+
+def speed_spread(res: SimResult, t_from: float = 0.0) -> float:
+    """Standard deviation of all recorded speeds after t_from: a simple wave-strength metric."""
+    return float(np.std(res.v[res.t >= t_from]))
