@@ -47,6 +47,7 @@ def string_stability_margin(v_e: float, p: IDMParams) -> float:
     f_s, f_dV, f_v = linearize(v_e, p)
     return f_v**2 / 2.0 - f_dV * f_v - f_s
 
+
 def ring_mode_growth_rates(n: int, ring_length: float, p: IDMParams) -> np.ndarray:
     """Exact linear growth rate (1/s) of each wave pattern that fits on the ring.
 

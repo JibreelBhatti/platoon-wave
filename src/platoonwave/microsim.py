@@ -8,9 +8,6 @@ Two geometries:
 
 Both use the same time step: compute every vehicle's acceleration from the
 current state, then update all speeds and positions together.
-
-The module also gives the exact linear growth rate of each wave pattern that
-fits on a finite ring, so simulations can be checked against theory.
 """
 from __future__ import annotations
 

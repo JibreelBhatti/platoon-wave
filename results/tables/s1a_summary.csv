@@ -1,0 +1,2 @@
+v0,T,s0,a,b,delta,length,equilibrium_speed_mps,stability_margin,max_ring_growth_rate,speed_spread_mps,min_speed_mps,max_speed_mps,share_time_stopped,predicted_growth_rate,measured_growth_rate,relative_error
+33.333333333333336,1.6,2.0,0.73,1.67,4.0,5.0,3.0112217365593184,-0.055354885437822104,0.011706076963025953,2.2230625719112997,0.0,6.394411103788628,0.16596194503171247,0.011706076963025953,0.01125871932966681,0.03821584590398116
