@@ -1,0 +1,25 @@
+% sections/A_tests.tex -- Appendix A: implementation and tests
+\section{Implementation and tests}
+\label{app:tests}
+
+The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}.
+
+The test suite (\texttt{tests/test\_idm.py} and \texttt{tests/test\_microsim.py}, \TODO{count with \texttt{pytest --collect-only -q}} tests) checks the following properties.
+
+\textbf{Driver model.}
+\begin{itemize}
+  \item \textbf{Physical behavior.} A stopped car on an empty road accelerates at exactly $a$. A car at its desired speed on an empty road does not accelerate. A car brakes when too close, and brakes harder the faster it closes in.
+  \item \textbf{Equilibrium.} The acceleration at $s_e(v)$ is zero to within $10^{-10}$, and $V(s_e(v))$ recovers $v$ to within $10^{-8}$.
+  \item \textbf{Linearization.} The analytic partial derivatives \eqref{eq:partials} match centered finite differences to a relative tolerance of $10^{-5}$.
+  \item \textbf{Transfer function.} $|G(i\omega)|$ from Eq.~\eqref{eq:transfer} matches the amplitude ratio measured in a nonlinear simulation of a single follower driven by a small sinusoidal leader, to within 0.5\% across the speeds and frequencies tested.
+  \item \textbf{Amplified band.} $|G|>1$ just below $\omega_c=\sqrt{-2m}$ and $|G|<1$ just above it.
+\end{itemize}
+
+\textbf{Simulator.}
+\begin{itemize}
+  \item \textbf{Conservation and safety.} A uniform ring stays uniform. Gaps plus vehicle lengths always sum to the circumference. No vehicle collides or reverses.
+  \item \textbf{Ring growth.} The simulated growth rate matches Eq.~\eqref{eq:sigma} to within 15\%, an unstable ring forms stop-and-go traffic, and a stable ring damps a perturbation.
+  \item \textbf{Time step.} Results do not change materially when $\Delta t$ is reduced.
+  \item \textbf{Open road.} Amplification along a string of followers matches $|G|^n$ to within 3\%.
+  \item \textbf{Mixed traffic.} Vehicles with different parameter sets settle at their own equilibrium gaps.
+\end{itemize}

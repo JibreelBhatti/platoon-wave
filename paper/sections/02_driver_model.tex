@@ -1,0 +1,46 @@
+% sections/02_driver_model.tex -- Driver model: IDM, cars and trucks
+\section{Driver model}
+\label{sec:idm}
+
+Every human-driven vehicle in our simulations follows the Intelligent Driver Model (IDM) of \citet{treiber2000}. The IDM is a deterministic car-following model: each driver chooses an acceleration from its own speed, its gap to the vehicle ahead, and how quickly it is closing on that vehicle. We chose it for three reasons. It has few, physically interpretable parameters. It is collision-free in normal operation. And it reproduces the stop-and-go waves that are central to this project.
+
+\subsection{Model}
+
+Let $v$ be a vehicle's speed, $s$ its bumper-to-bumper gap to its leader, and $\Delta v = v - v_{\mathrm{lead}}$ its closing speed (positive when catching up). The IDM acceleration is
+\begin{equation}
+  \dot v \;=\; a\left[\,1-\left(\frac{v}{v_0}\right)^{\delta}-\left(\frac{s^*(v,\Delta v)}{s}\right)^{2}\right],
+  \qquad
+  s^*(v,\Delta v) \;=\; s_0+\max\!\left(0,\; vT+\frac{v\,\Delta v}{2\sqrt{ab}}\right).
+  \label{eq:idm}
+\end{equation}
+The bracket balances two tendencies. The \emph{free-road term} $(v/v_0)^\delta$ stops acceleration as the driver nears the desired speed $v_0$. The \emph{interaction term} $(s^*/s)^2$ brakes when the actual gap is smaller than the desired gap $s^*$. That desired gap combines a minimum jam distance $s_0$, a time headway $T$, and a dynamic term that adds caution when closing in. The $\max(0,\cdot)$ keeps the dynamic part from becoming negative when the leader pulls away.
+
+We model two vehicle classes. Cars use the original parameters of \citet{treiber2000}. Human-driven trucks use the truck parameters of \citet{kesting2010}: a lower desired speed, a longer time headway, a larger jam distance and gentler acceleration (Table~\ref{tab:idm-params}). Each simulated vehicle carries its own parameter set, so mixed traffic needs no special treatment. We use these literature values throughout. Calibrating them on I-24 trajectories is left for future work.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llrrl}
+\toprule
+Symbol & Meaning & Car & Truck & Unit \\
+\midrule
+$v_0$ & desired speed & $120/3.6 \approx 33.3$ & $85/3.6 \approx 23.6$ & m/s \\
+$T$ & desired time headway & 1.6 & 2.0 & s \\
+$s_0$ & minimum (jam) gap & 2.0 & 4.0 & m \\
+$a$ & maximum acceleration & 0.73 & 0.7 & m/s$^2$ \\
+$b$ & comfortable deceleration & 1.67 & 2.0 & m/s$^2$ \\
+$\delta$ & acceleration exponent & 4 & 4 & -- \\
+$\ell$ & vehicle length & 5.0 & 22.0 & m \\
+\bottomrule
+\end{tabular}
+\caption{IDM parameters. Cars: \citet{treiber2000}. Trucks: \citet{kesting2010}, Table~1. The truck length (tractor plus a 53-foot trailer) is our assumption.}
+\label{tab:idm-params}
+\end{table}
+
+\subsection{Equilibrium and the fundamental diagram}
+
+In steady traffic every vehicle drives at the same constant speed, so $\dot v=0$ and $\Delta v=0$. Solving Eq.~\eqref{eq:idm} for the gap gives the equilibrium gap
+\begin{equation}
+  s_e(v) \;=\; \frac{s_0+vT}{\sqrt{1-(v/v_0)^{\delta}}}, \qquad 0\le v<v_0 .
+  \label{eq:se}
+\end{equation}
+$s_e$ increases monotonically from $s_0$ at $v=0$ to infinity as $v\to v_0$. The relation can therefore be inverted, giving a unique equilibrium speed $V(s)$ for every gap $s>s_0$. There is no closed form, so we compute $V(s)$ with Brent's root-finding method on $[0,v_0)$. With density $\rho=1/(s_e+\ell)$ vehicles per meter, the flow $Q=\rho\,V$ traces the model's fundamental diagram. As an example, 22 cars on a 260~m ring, the setting of the field experiment of \citet{stern2018}, have an equilibrium gap of $6.82$~m and an equilibrium speed of $3.01$~m/s.

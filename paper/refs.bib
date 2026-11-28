@@ -1,0 +1,205 @@
+% refs.bib -- keys match docs/sources.md and the [SRC key] tags in config.py.
+% Only entries cited in main.tex appear in the rendered bibliography.
+
+% ---------------------------------------------------------------- models
+@article{treiber2000,
+  author  = {Treiber, Martin and Hennecke, Ansgar and Helbing, Dirk},
+  title   = {Congested traffic states in empirical observations and microscopic simulations},
+  journal = {Physical Review E},
+  volume  = {62},
+  number  = {2},
+  pages   = {1805--1824},
+  year    = {2000},
+  url     = {https://arxiv.org/abs/cond-mat/0002177}
+}
+
+@article{kesting2010,
+  author  = {Kesting, Arne and Treiber, Martin and Helbing, Dirk},
+  title   = {Enhanced intelligent driver model to access the impact of driving strategies on traffic capacity},
+  journal = {Philosophical Transactions of the Royal Society A},
+  volume  = {368},
+  number  = {1928},
+  pages   = {4585--4605},
+  year    = {2010},
+  url     = {https://arxiv.org/abs/0912.3613}
+}
+
+@article{wilson2011,
+  author  = {Wilson, R. Eddie and Ward, Jonathan A.},
+  title   = {Car-following models: fifty years of linear stability analysis -- a mathematical perspective},
+  journal = {Transportation Planning and Technology},
+  volume  = {34},
+  number  = {1},
+  pages   = {3--18},
+  year    = {2011}
+}
+
+% ---------------------------------------------------------------- traffic waves and smoothing
+@article{sugiyama2008,
+  author  = {Sugiyama, Y. and Fukui, M. and Kikuchi, M. and Hasebe, K. and Nakayama, A. and Nishinari, K. and Tadaki, S. and Yukawa, S.},
+  title   = {Traffic jams without bottlenecks -- experimental evidence for the physical mechanism of the formation of a jam},
+  journal = {New Journal of Physics},
+  volume  = {10},
+  number  = {3},
+  pages   = {033001},
+  year    = {2008}
+}
+
+@article{stern2018,
+  author  = {Stern, Raphael E. and Cui, Shumo and Delle Monache, Maria Laura and others},
+  title   = {Dissipation of stop-and-go waves via control of autonomous vehicles: Field experiments},
+  journal = {Transportation Research Part C},
+  volume  = {89},
+  pages   = {205--221},
+  year    = {2018},
+  url     = {https://arxiv.org/abs/1705.01693}
+}
+
+@misc{ameli2024,
+  author       = {Ameli, Mostafa and McQuade, Sean and Lee, Jonathan W. and others},
+  title        = {Designing, simulating, and performing the 100-{AV} field test for the {CIRCLES} consortium: Methodology and implementation of the largest mobile traffic control experiment to date},
+  year         = {2024},
+  howpublished = {arXiv:2404.15533},
+  url          = {https://arxiv.org/abs/2404.15533}
+}
+
+@misc{cicic2019,
+  author       = {{\v{C}}i{\v{c}}i{\'c}, Mladen and Jin, Li and Johansson, Karl Henrik},
+  title        = {Coordinating vehicle platoons for highway bottleneck decongestion and throughput improvement},
+  year         = {2019},
+  howpublished = {arXiv:1907.13049},
+  url          = {https://arxiv.org/abs/1907.13049}
+}
+
+% ---------------------------------------------------------------- I-24 and data
+@article{gloudemans2023,
+  author  = {Gloudemans, D. and Wang, Y. and Ji, J. and Zach{\'a}r, G. and Barbour, W. and Hall, E. and Cebelak, M. and Smith, L. and Work, D. B.},
+  title   = {{I-24 MOTION}: An instrument for freeway traffic science},
+  journal = {Transportation Research Part C},
+  volume  = {155},
+  pages   = {104311},
+  year    = {2023},
+  url     = {https://arxiv.org/abs/2301.11198}
+}
+
+@misc{wavex2025,
+  author       = {Ji, J. and others},
+  title        = {{WaveX}: A dataset for freeway stop-and-go wave super-resolution reconstruction (Version 1.0)},
+  year         = {2025},
+  howpublished = {Zenodo data set},
+  url          = {https://zenodo.org/records/17122740}
+}
+
+@inproceedings{ji2024vt,
+  author    = {Ji, J. and Wang, Y. and Gloudemans, D. and Zach{\'a}r, G. and Barbour, W. and Work, D. B.},
+  title     = {Virtual trajectories for {I-24 MOTION}: Data and tools},
+  booktitle = {2024 Forum for Innovative Sustainable Transportation Systems (FISTS)},
+  year      = {2024},
+  url       = {https://par.nsf.gov/servlets/purl/10561816}
+}
+
+@techreport{gu_han2025,
+  author      = {Gu, Y. and Han, L. D.},
+  title       = {Evaluating the impacts of {I-24 Smart Corridor} strategies},
+  institution = {University of Tennessee, Knoxville, for the Tennessee Department of Transportation},
+  number      = {RES 2023-18},
+  year        = {2025},
+  url         = {https://rosap.ntl.bts.gov/view/dot/89753/dot_89753_DS1.pdf}
+}
+
+@techreport{tdot2025,
+  author      = {{Tennessee Department of Transportation}},
+  title       = {2025 {Tennessee} Statewide Freight Bottleneck Study},
+  institution = {Passenger Transportation, Rail \& Freight Division},
+  year        = {2026},
+  note        = {Revised January 15, 2026},
+  url         = {https://www.tn.gov/content/dam/tn/tdot/freight-and-logistics/grants-bid/2025-TN-SFBS_Final_20260115%20DEP%201-16-25.pdf}
+}
+
+@misc{tn_truck_lanes,
+  author       = {{State of Tennessee}},
+  title        = {Tenn. Code Ann. \S~55-8-195 and Tenn. Comp. R. \& Regs. 1680-10-02-.03: Truck lane restrictions},
+  howpublished = {Tennessee Code and Rules},
+  url          = {https://law.justia.com/codes/tennessee/2021/title-55/chapter-8/part-1/section-55-8-195/}
+}
+
+% ---------------------------------------------------------------- platooning
+@article{lammert2014,
+  author  = {Lammert, M. P. and Duran, A. and Diez, J. and Burton, K. and Nicholson, A.},
+  title   = {Effect of platooning on fuel consumption of {Class 8} vehicles over a range of speeds, following distances, and mass},
+  journal = {SAE International Journal of Commercial Vehicles},
+  volume  = {7},
+  number  = {2},
+  year    = {2014},
+  url     = {https://www.nrel.gov/docs/fy15osti/62348.pdf}
+}
+
+@techreport{nacfe2016,
+  author      = {{North American Council for Freight Efficiency} and {Carbon War Room}},
+  title       = {Confidence report: Two-truck platooning},
+  institution = {NACFE},
+  year        = {2016},
+  url         = {https://nacfe.org/wp-content/uploads/2018/02/TE-Platooning-CR-FINAL-_0.pdf}
+}
+
+@misc{commercialmotor2019,
+  author       = {Shiers, W.},
+  title        = {Daimler to pull plug on truck platooning},
+  year         = {2019},
+  howpublished = {Commercial Motor, January 21},
+  url          = {https://www.commercialmotor.com/product-news/article/daimler-pull-plug-truck-platooning}
+}
+
+@article{sujan2022,
+  author  = {Sujan, Vivek and Jones, Perry T. and Siekmann, Adam},
+  title   = {Characterizing the payback and profitability for automated heavy duty vehicle platooning},
+  journal = {Sustainability},
+  volume  = {14},
+  number  = {4},
+  pages   = {2333},
+  year    = {2022},
+  url     = {https://www.mdpi.com/2071-1050/14/4/2333}
+}
+
+@article{choobchian2024,
+  author  = {Choobchian, P. and Zou, B. and Spearing, L.},
+  title   = {Truck platooning technology diffusion: System dynamics with matching platform consideration},
+  journal = {Transportation Research Interdisciplinary Perspectives},
+  volume  = {28},
+  pages   = {101277},
+  year    = {2024},
+  url     = {https://www.sciencedirect.com/science/article/pii/S259019822400263X}
+}
+
+% ---------------------------------------------------------------- costs and emissions
+@techreport{atri2026,
+  author      = {{American Transportation Research Institute}},
+  title       = {An Analysis of the Operational Costs of Trucking: 2026 Update},
+  institution = {ATRI},
+  year        = {2026},
+  url         = {https://truckingresearch.org/wp-content/uploads/2026/07/ATRI-Operational-Costs-of-Trucking-07-2026.pdf}
+}
+
+@misc{fleetowner2026,
+  author       = {{FleetOwner}},
+  title        = {Trucking by the numbers 2026: The price of operating a fleet},
+  year         = {2026},
+  url          = {https://www.fleetowner.com/emissions-efficiency/article/55417694/trucking-by-the-numbers-2026-the-price-of-operating-a-fleet}
+}
+
+@techreport{epa2024,
+  author      = {{US Environmental Protection Agency}},
+  title       = {Fast facts: {U.S.} transportation sector greenhouse gas emissions, 1990--2022},
+  institution = {EPA},
+  number      = {EPA-420-F-24-022},
+  year        = {2024},
+  url         = {https://www.epa.gov/system/files/documents/2024-05/420f24022.pdf}
+}
+
+@misc{epa_hub2025,
+  author       = {{US Environmental Protection Agency}},
+  title        = {{GHG} Emission Factors Hub},
+  year         = {2025},
+  howpublished = {Center for Corporate Climate Leadership},
+  url          = {https://www.epa.gov/climateleadership/ghg-emission-factors-hub}
+}

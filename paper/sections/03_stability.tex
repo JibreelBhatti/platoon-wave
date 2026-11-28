@@ -1,0 +1,85 @@
+% sections/03_stability.tex -- Linear string stability, transfer function, ring modes
+\section{Linear string stability}
+\label{sec:stability}
+
+Traffic waves form when a small slowdown \emph{grows} as it passes backward through a line of vehicles. This section derives when that happens, first for an infinitely long line and then for a ring of finitely many vehicles.
+
+\subsection{Linearization}
+
+Write the IDM as $\dot v=f(s,\Delta V,v)$, with $\Delta V=v_{\mathrm{lead}}-v$ (the sign convention used in the stability literature, opposite to Eq.~\eqref{eq:idm}), and linearize about equilibrium. The partial derivatives at $(s_e(v_e),0,v_e)$, with $s^*_e = s_0+v_eT$, are
+\begin{align}
+  f_s &= \frac{2a\,(s^*_e)^2}{s_e^3} > 0, &
+  f_{\Delta V} &= \frac{a\,s^*_e\,v_e}{s_e^2\sqrt{ab}} > 0, &
+  f_v &= -a\left[\frac{\delta\,v_e^{\delta-1}}{v_0^{\delta}}+\frac{2\,s^*_e\,T}{s_e^2}\right] < 0 .
+  \label{eq:partials}
+\end{align}
+For small deviations $\delta s$, $\delta v$ and $\delta v_{\mathrm{lead}}$ from equilibrium, the gap and speed of a follower evolve as
+\begin{align}
+  \dot{\delta s} &= \delta v_{\mathrm{lead}} - \delta v, \label{eq:lin-gap}\\
+  \dot{\delta v} &= f_s\,\delta s + f_{\Delta V}\,(\delta v_{\mathrm{lead}}-\delta v) + f_v\,\delta v . \label{eq:lin-speed}
+\end{align}
+
+\subsection{Transfer function and the stability margin}
+
+Let the leader's speed oscillate as $\delta v_{\mathrm{lead}}=\varepsilon e^{i\omega t}$, and look for a response $\delta v = G\varepsilon e^{i\omega t}$ and $\delta s = S\varepsilon e^{i\omega t}$, where $G$ is the complex amplitude ratio. Substituting into Eqs.~\eqref{eq:lin-gap}--\eqref{eq:lin-speed} gives
+\[
+  i\omega S = 1-G, \qquad i\omega G = f_s S + f_{\Delta V}(1-G) + f_v G .
+\]
+Multiplying the second equation by $i\omega$ and using the first to eliminate $S$ gives the transfer function
+\begin{equation}
+  G(i\omega) \;=\; \frac{f_s+i\omega f_{\Delta V}}{f_s-\omega^2+i\omega\,(f_{\Delta V}-f_v)} .
+  \label{eq:transfer}
+\end{equation}
+An oscillation shrinks from one vehicle to the next when $|G(i\omega)|\le 1$, that is, when the squared modulus of the denominator is at least that of the numerator. Their difference factors as
+\begin{equation}
+  \bigl|f_s-\omega^2+i\omega(f_{\Delta V}-f_v)\bigr|^2-\bigl|f_s+i\omega f_{\Delta V}\bigr|^2
+  \;=\; \omega^2\left(\omega^2+2m\right),
+  \qquad
+  m \;\equiv\; \tfrac12 f_v^2 - f_{\Delta V}\,f_v - f_s ,
+  \label{eq:margin}
+\end{equation}
+so $|G|\le 1$ if and only if $\omega^2+2m\ge 0$. We call $m$ the \emph{string-stability margin}. If $m\ge 0$, every frequency is damped and every small wave dies out. If $m<0$, oscillations are amplified exactly in the band $\omega<\omega_c=\sqrt{-2m}$. In other words, slow waves with periods longer than $2\pi/\omega_c$ grow, while faster jitter is filtered out. The condition $m\ge 0$ matches the standard criterion in the car-following literature \citep{wilson2011}.
+
+\subsection{Ring roads: discrete modes}
+\label{sec:ring-modes}
+
+Equation~\eqref{eq:margin} describes an infinitely long line of vehicles, where any wavelength can occur. On a ring of $n$ vehicles, vehicle $j$ follows vehicle $j+1$ and vehicle $n$ follows vehicle $1$, so only disturbances that fit around the ring exist. Look for modes in which every vehicle's position deviation has the same amplitude and a fixed phase shift $\theta_k=2\pi k/n$ relative to its leader:
+\[
+  \delta x_j(t) = X\,e^{\lambda t}\,e^{-i\theta_k j}, \qquad k=1,\dots,n-1 .
+\]
+(Mode $k=0$ moves every vehicle together and changes no gap.) Then $\delta v_j=\lambda\,\delta x_j$, $\delta v_{j+1}=z_k\,\delta v_j$ and $\delta s_j=(z_k-1)\,\delta x_j$, with $z_k=e^{-i\theta_k}$. Substituting into Eq.~\eqref{eq:lin-speed} gives a quadratic for the growth rate $\lambda$ of each mode:
+\begin{equation}
+  \lambda^2 + \lambda\left(f_{\Delta V}-f_v-z_k f_{\Delta V}\right) + f_s\,(1-z_k) \;=\; 0 .
+  \label{eq:ring-modes}
+\end{equation}
+Replacing $k$ by $n-k$ conjugates $z_k$ and both roots, so the sign convention for the phase does not change the result. The ring's linear growth rate is the largest real part over all modes and both roots,
+\begin{equation}
+  \sigma \;=\; \max_{k}\;\max\,\operatorname{Re}\lambda_k ,
+  \label{eq:sigma}
+\end{equation}
+and a small disturbance grows like $e^{\sigma t}$ if $\sigma>0$. Because the per-vehicle phase shift $\theta_k$ is at least $2\pi/n$, a ring with few vehicles supports only short waves, and a short ring can be stable even when $m$ is slightly negative.
+
+Linear theory predicts only whether waves start to grow. Their eventual size is set by the model's nonlinearity, which saturates growing waves into stop-and-go cycles (Section~\ref{sec:sweep}).
+
+\subsection{Results for the default car parameters}
+
+Table~\ref{tab:stability} evaluates the margin across speeds for the car parameters. The car IDM is string-unstable below a critical speed of $22.95$~m/s ($51.3$~mph) and stable above it. In other words, the model predicts that congested traffic amplifies slowdowns while free-flowing highway traffic damps them. Within the unstable range, each vehicle amplifies the worst-case frequency by up to 3.5\%. That compounds quickly: across 22 vehicles, a linear wave at 5~m/s roughly doubles in amplitude. For the ring-road setting above ($v_e=3.01$~m/s, $m=-0.0554$~s$^{-2}$), linear theory predicts that a single brief brake tap grows into a wave. Section~\ref{sec:ring} tests this prediction by simulation.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrrrrr}
+\toprule
+$v_e$ (m/s) & $v_e$ (mph) & $m$ (s$^{-2}$) & $\max_\omega |G|$ & shortest growing period (s) & gain over 22 vehicles \\
+\midrule
+5.0  & 11.2 & $-0.0413$ & 1.035 & 22 & 2.14 \\
+10.0 & 22.4 & $-0.0238$ & 1.032 & 29 & 1.99 \\
+15.0 & 33.6 & $-0.0139$ & 1.022 & 38 & 1.63 \\
+20.0 & 44.7 & $-0.0051$ & 1.008 & 62 & 1.18 \\
+25.0 & 55.9 & $+0.0033$ & 1.000 & -- & 1.00 \\
+\bottomrule
+\end{tabular}
+\caption{Linear string stability of the car IDM. The shortest growing period is $2\pi/\omega_c$. The gain over 22 vehicles is $(\max_\omega|G|)^{22}$, the linear amplification of the worst-case frequency.}
+\label{tab:stability}
+\end{table}
+
+\TODO{Add the same rows for the truck parameters (5--20 m/s, since the truck $v_0$ is 23.6 m/s) and the truck critical speed. With $T=2.0$~s, human-driven trucks may be more stable than cars, which bears on whether a truck is a natural wave absorber.}

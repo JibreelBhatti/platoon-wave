@@ -1,0 +1,166 @@
+% sections/05_payback.tex
+% Economic viability and fleet payback (Block B, Q1)
+
+\section{Economic viability and payback}
+\label{sec:payback}
+
+The preceding sections establish how traffic waves form and validate the simulator used to study them. We now turn to the economic question (Q1): how much platooning is necessary for a fleet to justify the cost of the equipment? Two factors set the fuel savings from platooning: the fraction of mileage traveled coupled, and the speed at which that mileage is traveled. Because aerodynamic drag grows with speed, a coupled mile at highway speed is worth more than a coupled mile in congested traffic. We therefore develop a speed-dependent model and derive two thresholds: the minimum effective utilization required for economic viability over the equipment's lifetime, and the minimum required to meet a fleet's simple payback requirement.
+
+\subsection{Parameters and assumptions}
+
+Table~\ref{tab:economic-params} defines the parameters of the economic model. All costs are incremental to conventional truck operation and are defined per truck. We write $\delta_{\mathrm{ref}}$ for the fractional fuel saving to distinguish it from the IDM acceleration exponent $\delta$ of Section~\ref{sec:idm}. The reference speed $v_{\mathrm{ref}}$ is the speed at which the baseline fuel cost and the platooning saving are specified, so $\delta_{\mathrm{ref}}$ should come from measurements at that speed and should average the different benefits of leading and following trucks. We assume constant annual mileage, fuel prices, recurring costs and driving conditions over the equipment's life. Recurring costs do not depend on coupling frequency or speed. The equipment is bought at time zero, annual cash flows are discounted at the end of each year, and the equipment has no residual value.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+$u$ & Fraction of annual mileage traveled coupled & -- \\
+$v_{\mathrm{ref}}$ & Reference highway speed & m/s \\
+$\delta_{\mathrm{ref}}$ & Fractional fuel saving at reference speed & -- \\
+$f_{\mathrm{ref}}$ & Baseline fuel cost per mile at reference speed & \$/mile \\
+$M$ & Annual mileage & miles/year \\
+$K$ & Upfront equipment and installation cost & \$ \\
+$R$ & Total annual recurring costs (Eq.~\ref{eq:recurring-costs}) & \$/year \\
+$P_{\mathrm{req}}$ & Maximum acceptable simple payback period & years \\
+$i$ & Annual discount rate & -- \\
+$n$ & Economic lifetime of the equipment & years \\
+\bottomrule
+\end{tabular}
+\caption{Parameters of the economic model. The uptimes $u$ and $u_{\mathrm{eff}}$ and the speed factor $\kappa$ are defined in Section~\ref{sec:payback-uptime}.}
+\label{tab:economic-params}
+\end{table}
+
+\subsection{Speed-dependent aerodynamic savings}
+
+Neglecting wind, a truck at speed $v$ feels the drag force $F_{\mathrm{drag}}=\tfrac12\rho_{\mathrm{air}}C_DA_fv^2$. If platooning reduces drag by the fraction $\beta$, the force saved is $\beta F_{\mathrm{drag}}$. Work is force times distance, so the aerodynamic energy saved per unit distance scales as $v^2$, even though the power saved scales as $v^3$ (Appendix~\ref{app:payback} gives the steps). Let $\psi(v)$ be the monetary fuel saving per coupled mile at speed $v$. Under steady powered driving with constant drivetrain efficiency, fuel savings follow the same quadratic relationship, and normalizing at the reference speed gives
+\begin{equation}
+  \psi(v)=\delta_{\mathrm{ref}}f_{\mathrm{ref}}\left(\frac{v}{v_{\mathrm{ref}}}\right)^2 \label{eq:speed-dependent-saving}
+\end{equation}
+At half the reference speed, a coupled mile produces one quarter of the reference saving. Note that $\beta$ is a reduction in drag, not in total fuel use, and that Eq.~\eqref{eq:speed-dependent-saving} gives absolute dollars per mile, not a fractional saving that itself scales as $v^2$. The approximation isolates the aerodynamic component of platooning savings.
+
+\subsection{Physical and effective uptime}
+\label{sec:payback-uptime}
+
+Let $\chi(t)\in\{0,1\}$ indicate whether a truck is coupled. Over an observation period $T_{\mathrm{obs}}$, a truck with speed $v(t)$ travels $D=\int_0^{T_{\mathrm{obs}}}v\,dt>0$, of which $D_{\mathrm{c}}=\int_0^{T_{\mathrm{obs}}}\chi v\,dt$ is coupled. The physical uptime is
+\begin{equation}
+  u=\frac{D_{\mathrm{c}}}{D}=\frac{\int_0^{T_{\mathrm{obs}}}\chi(t)v(t)\,dt}{\int_0^{T_{\mathrm{obs}}}v(t)\,dt} \label{eq:uptime-distance}
+\end{equation}
+and satisfies $0\le u\le1$. Throughout this report, uptime means the fraction of \emph{mileage} traveled coupled, not of elapsed time. The distinction matters in stop-and-go traffic, where a truck can spend a long time coupled while traveling very little distance. Even so, mileage-based uptime treats all coupled miles as equally valuable, whatever their speed. To account for the $v^2$ dependence of Eq.~\eqref{eq:speed-dependent-saving}, we weight each coupled increment of distance by $w(v)=(v/v_{\mathrm{ref}})^2$ and normalize by total distance. This gives the \emph{effective uptime}
+\begin{equation}
+  u_{\mathrm{eff}}=\frac{\int_0^{T_{\mathrm{obs}}}\chi(t)\,w(v(t))\,v(t)\,dt}{\int_0^{T_{\mathrm{obs}}}v(t)\,dt}=\frac{\int_0^{T_{\mathrm{obs}}}\chi(t)v(t)^3\,dt}{v_{\mathrm{ref}}^2\int_0^{T_{\mathrm{obs}}}v(t)\,dt} \label{eq:effective-uptime}
+\end{equation}
+The cubic term arises because savings per unit distance scale with $v^2$ while distance per unit time scales with $v$. Effective uptime is the fraction of mileage that would have to be platooned at the reference speed to produce the same aerodynamic saving. For example, a truck that platoons for 60\% of its mileage, all of it at 30~mph, has $u_{\mathrm{eff}}=0.60\,(30/65)^2\approx0.128$ relative to a 65~mph reference: its savings equal those of about 12.8\% uptime at highway speed. Unlike $u$, effective uptime is a normalized economic measure rather than a literal fraction of mileage, and it can exceed one if enough coupled mileage is traveled above the reference speed.
+
+For positive coupled mileage, define the coupled-mileage-weighted speed factor
+\begin{equation}
+  \kappa=\frac{\int_0^{T_{\mathrm{obs}}}\chi(t)v(t)\left(v(t)/v_{\mathrm{ref}}\right)^2dt}{\int_0^{T_{\mathrm{obs}}}\chi(t)v(t)\,dt} \label{eq:speed-factor}
+\end{equation}
+Multiplying by $u$ cancels the coupled-distance integral and gives
+\begin{equation}
+  u_{\mathrm{eff}}=u\kappa \label{eq:effective-uptime-decomposition}
+\end{equation}
+Here $u$ measures the quantity of coupled mileage and $\kappa$ its speed-dependent aerodynamic value. If no mileage is coupled we set $u_{\mathrm{eff}}=0$. The decomposition separates the effect of staying coupled longer from the effect of changing the speeds at which coupled miles are traveled.
+
+\subsection{Annual savings, recurring costs and simple payback}
+
+Weighting each coupled increment of distance by $\psi(v)$ and dividing by total distance gives an average saving per mile of $\delta_{\mathrm{ref}}f_{\mathrm{ref}}u_{\mathrm{eff}}$. Assuming the observed speed and coupling distributions represent a year of operation, multiplying by the annual mileage $M$ gives the annual fuel saving
+\begin{equation}
+  S(u_{\mathrm{eff}})=\Phi u_{\mathrm{eff}}=\Phi u\kappa, \qquad \Phi=\delta_{\mathrm{ref}}f_{\mathrm{ref}}M \label{eq:fuel-savings}
+\end{equation}
+The reference saving $\Phi$ (dollars per year) is what every mile platooned at the reference speed would earn. It is a reference, not necessarily an absolute maximum. Platooning also adds recurring costs, which we collect into
+\begin{equation}
+  R=c_{\mathrm{op}}M+c_{\mathrm{coord}}+c_{\mathrm{lead}}+H \label{eq:recurring-costs}
+\end{equation}
+where $c_{\mathrm{op}}$ is the extra operating cost per mile, $c_{\mathrm{coord}}$ the annual coordination cost, $c_{\mathrm{lead}}$ the annual incremental lead-truck cost and $H$ other annual overhead. Unlike the upfront cost $K$, these are incurred every year. The net annual operating savings are
+\begin{equation}
+  N(u_{\mathrm{eff}})=\Phi u_{\mathrm{eff}}-R \label{eq:net-savings}
+\end{equation}
+which is zero at the operating break-even $u_{\mathrm{eff,op}}^*=R/\Phi$. Below it, the system costs more to run than it saves in fuel.
+
+If equipment costing $K$ produces constant net savings $N$, its cumulative undiscounted cash flow after $t$ years is $-K+tN$. This reaches zero at the simple payback period
+\begin{equation}
+  P(u_{\mathrm{eff}})=
+  \begin{cases}
+    \displaystyle\frac{K}{\Phi u_{\mathrm{eff}}-R}, & \Phi u_{\mathrm{eff}}>R\\
+    +\infty, & \Phi u_{\mathrm{eff}}\leq R
+  \end{cases} \label{eq:payback}
+\end{equation}
+Payback is infinite when annual savings are zero or negative, since the fleet never recovers its expenditure. A fleet invests when $P(u_{\mathrm{eff}})\leq P_{\mathrm{req}}$. The denominator is positive for any finite payback, so multiplying through preserves the inequality:
+\begin{align*}
+  \frac{K}{\Phi u_{\mathrm{eff}}-R} &\leq P_{\mathrm{req}}\\
+  K &\leq P_{\mathrm{req}}(\Phi u_{\mathrm{eff}}-R)\\
+  R+\frac{K}{P_{\mathrm{req}}} &\leq \Phi u_{\mathrm{eff}}
+\end{align*}
+The minimum effective uptime that satisfies the payback rule is therefore
+\begin{equation}
+  u_{\mathrm{eff,pay}}^*=\frac{R+K/P_{\mathrm{req}}}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:payback-threshold}
+\end{equation}
+The numerator is the annual saving needed to cover recurring costs and recover the fraction $1/P_{\mathrm{req}}$ of $K$ each year, and the denominator is the annual reference saving. For a given speed factor $\kappa$, the physical uptime required is $u_{\mathrm{pay}}^*(\kappa)=u_{\mathrm{eff,pay}}^*/\kappa$, which rises as the speed-related value of coupled miles falls. We read $u_{\mathrm{eff,pay}}^*$ as a financial eligibility threshold, not a guarantee of adoption.
+
+\subsection{Annualized capital cost and economic break-even}
+
+Simple payback ignores the time value of money and the benefits after payback. To evaluate the whole lifetime, we convert $K$ into an equivalent annual cost $K_{\mathrm{ann}}$: the constant payment, received at the end of each of $n$ years, whose present value at rate $i$ equals $K$,
+\begin{equation}
+  K=K_{\mathrm{ann}}\sum_{t=1}^{n}(1+i)^{-t} \label{eq:annualization}
+\end{equation}
+For $i>0$ the sum is a finite geometric series. With $q=(1+i)^{-1}$,
+\begin{align*}
+  \sum_{t=1}^{n}q^t &= \frac{q(1-q^n)}{1-q}=\frac{1-(1+i)^{-n}}{i}\\
+  K_{\mathrm{ann}} &= K\,\frac{i}{1-(1+i)^{-n}}=K\,\frac{i(1+i)^n}{(1+i)^n-1}
+\end{align*}
+The factor multiplying $K$ is the \emph{capital recovery factor},
+\begin{equation}
+  \mathrm{CRF}(i,n)=
+  \begin{cases}
+    \displaystyle\frac{i(1+i)^n}{(1+i)^n-1}, & i>0\\
+    \displaystyle\frac{1}{n}, & i=0
+  \end{cases} \label{eq:crf}
+\end{equation}
+so $K_{\mathrm{ann}}=K\,\mathrm{CRF}(i,n)$. At $i=0$ future money is worth the same as present money, and Eq.~\eqref{eq:annualization} reduces to $K=nK_{\mathrm{ann}}$. The fleet does not actually pay $K_{\mathrm{ann}}$ each year. It expresses the upfront cost in annual terms, including the required return on capital. With the base values ($K=\$1{,}050$, $i=7\%$, $n=5$), $\mathrm{CRF}=0.244$ and $K_{\mathrm{ann}}\approx\$256$ per year, compared with \$210 from simply dividing the price by the lifetime.
+
+The total equivalent annual cost of platooning is $R+K_{\mathrm{ann}}$, and economic break-even occurs when fuel savings exactly cover it, $\Phi u_{\mathrm{eff}}=R+K\,\mathrm{CRF}(i,n)$. Solving for effective uptime gives
+\begin{equation}
+  u_{\mathrm{eff}}^*=\frac{R+K\,\mathrm{CRF}(i,n)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:economic-threshold}
+\end{equation}
+with physical threshold $u^*(\kappa)=u_{\mathrm{eff}}^*/\kappa$ for a given speed factor. The same threshold follows from net present value. Discounting the net savings over $n$ years gives
+\begin{equation}
+  \mathrm{NPV}(u_{\mathrm{eff}})=-K+\frac{\Phi u_{\mathrm{eff}}-R}{\mathrm{CRF}(i,n)} \label{eq:platoon-npv}
+\end{equation}
+which is zero at $u_{\mathrm{eff}}^*$ and nonnegative above it.
+
+\subsection{Comparing economic viability and fleet payback}
+\label{sec:payback-comparison}
+
+The two thresholds cover the same recurring costs from the same fuel savings. They differ only in how the upfront cost is recovered: payback demands $K/P_{\mathrm{req}}$ per year, and break-even demands $K\,\mathrm{CRF}(i,n)$. The payback rule is the stricter one, $u_{\mathrm{eff,pay}}^*>u_{\mathrm{eff}}^*$, exactly when
+\begin{align*}
+  R+\frac{K}{P_{\mathrm{req}}} &> R+K\,\mathrm{CRF}(i,n)\\
+  \frac{1}{P_{\mathrm{req}}} &> \mathrm{CRF}(i,n)
+\end{align*}
+Taking reciprocals gives
+\begin{equation}
+  u_{\mathrm{eff,pay}}^*>u_{\mathrm{eff}}^* \quad\Longleftrightarrow\quad P_{\mathrm{req}}<P_{\mathrm{crit}}\equiv\frac{1}{\mathrm{CRF}(i,n)}=\frac{1-(1+i)^{-n}}{i} \label{eq:payback-condition}
+\end{equation}
+with $P_{\mathrm{crit}}=n$ at $i=0$. The ordering depends only on the fleet's required payback, the discount rate and the equipment life. Capital cost, recurring costs, mileage and the savings parameters cancel. They set the size and feasibility of the thresholds but not which one is stricter. The critical period $P_{\mathrm{crit}}$ is the simple payback of an investment exactly at break-even, since $N(u_{\mathrm{eff}}^*)=K\,\mathrm{CRF}(i,n)$ gives $P=K/(K\,\mathrm{CRF})=P_{\mathrm{crit}}$. With the base values, $P_{\mathrm{crit}}=4.10$ years, so a fleet that requires payback within 1.5 years faces a stricter test than lifetime economic viability. At the base values the reference saving is $\Phi=\$1{,}959$ per year, after netting a \$0.0075 per coupled mile driver incentive from $\delta_{\mathrm{ref}}=5.25\%$ (an effective 3.69\%), and recurring costs are $R=\$300$ per year. Recurring costs alone are covered at $u_{\mathrm{eff,op}}^*=0.15$, lifetime break-even requires $u_{\mathrm{eff}}^*=0.28$, and the payback rule requires $u_{\mathrm{eff,pay}}^*=0.51$. The payback band therefore spans effective uptimes from 0.28 to 0.51. At a speed factor of $\kappa=1$, a truck must travel about half of its mileage coupled before a fleet requiring a 1.5-year payback will buy. That is well above the ideal platooning conditions Daimler found only about 20\% of the time \citep{commercialmotor2019}.
+
+\paragraph{The payback band.} When $P_{\mathrm{req}}<P_{\mathrm{crit}}$ there is an interval
+\begin{equation}
+  u_{\mathrm{eff}}^*\leq u_{\mathrm{eff}}<u_{\mathrm{eff,pay}}^* \label{eq:payback-band}
+\end{equation}
+in which platooning has nonnegative NPV but fails the fleet's payback rule. We call it the \emph{payback band}. Its width,
+\begin{equation}
+  \Delta u_{\mathrm{eff}}^*=\frac{K}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}\left[\frac{1}{P_{\mathrm{req}}}-\mathrm{CRF}(i,n)\right] \label{eq:payback-gap}
+\end{equation}
+is the extra utilization that fleets demand beyond break-even. It is the region where a technology that pays over its lifetime still does not get bought, and so the region that a wave-absorbing lead truck would have to carry platoons across. Appendix~\ref{app:payback} tabulates the operating regions on either side of it.
+
+\subsection{Operational feasibility}
+
+If both financial requirements must hold, the required effective uptime is
+\begin{equation}
+  u_{\mathrm{eff,req}}^*=\max\left(u_{\mathrm{eff}}^*,u_{\mathrm{eff,pay}}^*\right)=\frac{R+K\max\left(\mathrm{CRF}(i,n),\,1/P_{\mathrm{req}}\right)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:combined-expanded}
+\end{equation}
+and the feasibility condition is $u\kappa\geq u_{\mathrm{eff,req}}^*$. Since $u\leq1$, this cannot be met at a given speed factor when $u_{\mathrm{eff,req}}^*/\kappa>1$. More generally, the maximum jointly achievable effective uptime must reach the threshold, and uptime and speed must be considered together because the conditions that maximize coupled mileage need not maximize coupled speed. Continuous coupling is therefore not necessarily enough: if trucks travel too slowly, their aerodynamic savings may not justify the investment even at 100\% uptime. Appendix~\ref{app:payback} derives the lowest constant speed at which payback is possible.
+
+\paragraph{What the simulator must supply.} The analytical model sets the financial targets, and the simulator determines whether traffic allows them to be met. For each simulated truck it must supply the physical uptime $u$ and the speed factor $\kappa$, from which Eq.~\eqref{eq:effective-uptime-decomposition} gives $u_{\mathrm{eff}}$. The remaining question is whether wave-absorbing lead trucks can raise $u_{\mathrm{eff}}$ enough to cross the payback band. If so, wave absorption gives adopting fleets a private financial benefit and other fleets a positive spillover, which is the mechanism behind the adoption feedback loop of Section~\ref{sec:intro}.

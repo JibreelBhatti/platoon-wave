@@ -1,0 +1,61 @@
+% sections/B_payback.tex
+% Appendix: supporting derivations for Section~\ref{sec:payback}
+
+\section{Payback model: supporting derivations}
+\label{app:payback}
+
+\subsection{Aerodynamic savings per unit distance}
+
+Neglecting wind, the aerodynamic drag force on a truck at speed $v$ is
+\begin{equation}
+  F_{\mathrm{drag}}(v)=\frac12\rho_{\mathrm{air}}C_DA_fv^2 \label{eq:platoon-drag}
+\end{equation}
+where $\rho_{\mathrm{air}}$ is air density, $C_D$ the drag coefficient and $A_f$ the frontal area. If platooning reduces drag by the fraction $\beta$, the force saved is $\Delta F_{\mathrm{drag}}=\tfrac12\rho_{\mathrm{air}}\beta C_DA_fv^2$. Mechanical power is force times velocity, so the aerodynamic power saved is
+\begin{equation}
+  \Delta P_{\mathrm{drag}}(v)=\frac12\rho_{\mathrm{air}}\beta C_DA_fv^3 \label{eq:platoon-drag-power}
+\end{equation}
+Since an increment of distance is $dx=v\,dt$, the energy saved per unit distance is
+\begin{equation}
+  \frac{d(\Delta E_{\mathrm{drag}})}{dx}=\frac{\Delta P_{\mathrm{drag}}(v)}{v}=\frac12\rho_{\mathrm{air}}\beta C_DA_fv^2, \qquad v>0
+\end{equation}
+Aerodynamic energy savings per unit distance therefore scale quadratically with speed, while aerodynamic power savings scale cubically. Under steady powered driving with constant drivetrain efficiency $\eta$, the fuel-energy saving per unit distance is $\rho_{\mathrm{air}}\beta C_DA_fv^2/(2\eta)$, the same quadratic relationship. We use it as an approximation for general traffic. It isolates the aerodynamic component of platooning savings and ignores rolling resistance, acceleration and braking, which the energy model adds later.
+
+\subsection{Operating regions}
+
+Table~\ref{tab:payback-regions} summarizes the regions of effective uptime when the payback requirement is stricter than economic viability.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Effective uptime range & Economic interpretation \\
+\midrule
+$u_{\mathrm{eff}}<u_{\mathrm{eff,op}}^*$ & Operating losses \\
+$u_{\mathrm{eff}}=u_{\mathrm{eff,op}}^*$ & Recurring costs exactly covered \\
+$u_{\mathrm{eff,op}}^*<u_{\mathrm{eff}}<u_{\mathrm{eff}}^*$ & Positive operating savings, negative NPV \\
+$u_{\mathrm{eff}}^*\leq u_{\mathrm{eff}}<u_{\mathrm{eff,pay}}^*$ & Economically viable, fails payback rule \\
+$u_{\mathrm{eff}}\geq u_{\mathrm{eff,pay}}^*$ & Both financial criteria satisfied \\
+\bottomrule
+\end{tabular}
+\caption{Operating and investment regions when the fleet's payback requirement is stricter than economic viability. All ranges are restricted to achievable effective uptime.}
+\label{tab:payback-regions}
+\end{table}
+
+If the ordering is reversed, the interval $u_{\mathrm{eff,pay}}^*\leq u_{\mathrm{eff}}<u_{\mathrm{eff}}^*$ instead describes investments that pass the simple payback rule but have negative NPV.
+
+\subsection{Minimum viable constant speed}
+
+Suppose all coupled mileage is traveled at one speed $v_{\mathrm{c}}$, so that $\kappa=(v_{\mathrm{c}}/v_{\mathrm{ref}})^2$. The payback requirement $u\kappa\geq u_{\mathrm{eff,pay}}^*$ becomes
+\begin{equation}
+  v_{\mathrm{c}}\geq v_{\mathrm{ref}}\sqrt{\frac{u_{\mathrm{eff,pay}}^*}{u}} \label{eq:speed-uptime-condition}
+\end{equation}
+Setting $u=1$ gives the lowest constant speed at which payback is achievable at all,
+\begin{equation}
+  v_{\min,\mathrm{pay}}=v_{\mathrm{ref}}\sqrt{\frac{R+K/P_{\mathrm{req}}}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-payback-speed}
+\end{equation}
+Replacing $K/P_{\mathrm{req}}$ by $K\,\mathrm{CRF}(i,n)$ gives the corresponding minimum for lifetime economic viability,
+\begin{equation}
+  v_{\min,\mathrm{econ}}=v_{\mathrm{ref}}\sqrt{\frac{R+K\,\mathrm{CRF}(i,n)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-economic-speed}
+\end{equation}
+These are conditional financial thresholds, not universal minimum platooning speeds or recommended driving speeds. They assume fixed annual mileage, constant coupled speed and otherwise unchanged parameters. Their significance is that continuous coupling is not necessarily sufficient: if the trucks travel too slowly, their aerodynamic savings can fall short of the investment even at 100\% physical uptime.
