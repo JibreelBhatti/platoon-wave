@@ -24,6 +24,16 @@ Royal Society A, 368*(1928), 4585–4605. https://arxiv.org/pdf/0912.3613
 - Used for: truck IDM parameters (`TRUCK`), from Table 1: v0 85 km/h, T 2.0 s, s0 4 m,
   a 0.7 m/s², b 2.0 m/s², δ 4.
 
+### wilson2011 · checked
+Wilson, R. E., & Ward, J. A. (2011). Car-following models: fifty years of linear stability
+analysis – a mathematical perspective. *Transportation Planning and Technology, 34*(1), 3–18.
+- Used for: the string-stability criterion m ≥ 0 (paper §Linear string stability).
+
+### sugiyama2008 · checked
+Sugiyama, Y., et al. (2008). Traffic jams without bottlenecks – experimental evidence for the
+physical mechanism of the formation of a jam. *New Journal of Physics, 10*(3), 033001.
+- Used for: the original ring-road experiment with real drivers (paper §Ring-road validation).
+
 ### tdot2025 · checked
 Tennessee Department of Transportation. (2026, revised January 15). *2025 Tennessee
 Statewide Freight Bottleneck Study*. Passenger Transportation, Rail & Freight Division.
@@ -55,27 +65,59 @@ https://www.fleetowner.com/emissions-efficiency/article/55417694/trucking-by-the
 ### nacfe2016 · checked
 North American Council for Freight Efficiency & Carbon War Room. (2016). *Confidence
 report: Two-truck platooning*. https://nacfe.org/wp-content/uploads/2018/02/TE-Platooning-CR-FINAL-_0.pdf
-- Used for: equipment cost range $1,050–2,800 per truck. Savings 4% lead, 10% follower,
-  7% team. Fleets expect a 1–2 year payback. KONVOI saved no fuel in traffic.
-- Re-check the exact page for the equipment cost range.
+- **Savings on a closed track (p. 39, §3.1.2):** about 4% lead, 10% follower, 7.0% pair average,
+  at 40–50 ft and about 60 mph. Used as the high end of `savings_coupled` (7%).
+- **Real-world adjustment (p. 45, §3.1.8):** a reduction of about a quarter, giving about
+  3% lead and 7.5% follower. Applying a 75% platooning share to the result gives "on the order
+  of 4%". **That 4% already contains an uptime assumption. Do not use it as a per-coupled-mile
+  saving.** Per coupled mile, the quarter-reduced pair average is 7.0% × 0.75 = 5.25%
+  (`savings_coupled`).
+- **Payback calculator (p. 59), the source of several constants:**
+  - 110,000 mi/yr per tractor (`annual_miles`), 7 mpg, $3.00/gal
+  - savings while following 7.5%, while leading 3%, 50/50 split
+  - installed cost $1,050 (platooning-specific, `equipment_cost`) or $2,800 for fleets without the
+    enabling technology (adds $1,500 collision avoidance and $250 adaptive cruise control)
+  - recurring costs per truck: $200 subscription (`coordination_cost_per_yr`), $50 maintenance and
+    $50 training (`hassle_cost_per_yr`), driver incentive $0.0075 per platooned mile
+    (`coupled_mile_cost`), and $500/yr repair and insurance savings in scenario 1 only
+  - results: payback of 23.4, 13.4 and 24.0 months for scenarios 1–3 (75%, 75% and 50% of miles
+    platooned). `tests/test_economics.py` reproduces all three.
+- The report does not state a separate fleet payback expectation. The "1–2 years" in earlier
+  notes was this calculator's output, not a stated requirement. Use Sujan et al. for P_req.
+- Other: KONVOI saved no fuel on public highways in traffic. Peloton's on-highway test at 64 mph
+  and 36 ft found 4.5% lead and 10.0% follower (p. 31). Page numbers are as the PDF prints them.
 
 ### lammert2014 · checked
 Lammert, M. P., Duran, A., Diez, J., Burton, K., & Nicholson, A. (2014). Effect of platooning
 on fuel consumption of Class 8 vehicles over a range of speeds, following distances, and
 mass. *SAE International Journal of Commercial Vehicles, 7*(2).
 https://www.nrel.gov/docs/fy15osti/62348.pdf
-- Used for: savings up to 5.3% lead, up to 9.7% follower, 3.7–6.4% team
-  (`ENERGY.target_team_savings`). The system disengaged on braking. The drafting-vs-gap
-  curve for `energy.py` (Block E) is fitted to this paper.
+- Track tests at 55–70 mph, following distances 20–75 ft, gross weights 65,000 and 80,000 lb.
+  Lead truck 2.7–5.3%, trailing truck 2.8–9.7%, team 3.7–6.4%. The best team result was at
+  55 mph, 30 ft, 65,000 lb. Used for the low end of `savings_coupled` (3.7%), the check target
+  `ENERGY.target_team_savings`, and `V_REF` (65 mph is inside the tested range).
+- **Variable-speed test:** no statistically significant difference from baseline for either
+  truck or the team. This supports the project's premise that savings disappear in
+  non-steady traffic.
+- The system disengaged on braking. The drafting-vs-gap curve for `energy.py` (Block E) is
+  fitted to this paper.
 
 ### sujan2022 · checked
 Sujan, V., Jones, P. T., & Siekmann, A. (2022). Characterizing the payback and profitability
 for automated heavy duty vehicle platooning. *Sustainability, 14*(4), 2333.
 https://www.mdpi.com/2071-1050/14/4/2333
-- Used for: payback target ≤ 1.5 yr. Payback ≤ 1.5 yr needs a partner probability above
-  63.1% at $500, or above 88.6% at $2,500 (diesel, extrapolated case). The lower bound of
-  0.8 yr comes from a mean expected payback of about 10 months. Find that figure in the
-  paper and note the page.
+- **Where P_req comes from.** Section 1 reports, from the ATRI survey for the FHWA Driver
+  Assistive Truck Platooning (DATP) study, that fleet respondents expected a mean payback of
+  18 months and owner-operators a mean of 10 months. These give `payback_required_yr` = 1.5 yr
+  (base) and 0.8 yr (low case). They are survey means, not hard requirements, and they come
+  through Sujan et al. as a secondary source. The primary ATRI/FHWA report (Sujan refs. 25–27) has not
+  been opened. Find it before the final proposal.
+- Sujan et al. use "payback of 1.5 years or less" as their own benchmark (Sections 4.1 and 7) and
+  call it "NA market expectations", but give no source for it there. The match with the 18-month
+  fleet mean in Section 1 is likely but is not stated in the paper.
+- Their results: payback of 1.5 years or less needs a platooning-partner probability above 63.1%
+  at a $500 technology price, or above 88.6% at $2,500, in the diesel case extrapolated beyond
+  their modeled range.
 
 ### epa_hub2025 · checked
 US Environmental Protection Agency, Center for Corporate Climate Leadership. (2025,

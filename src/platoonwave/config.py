@@ -1,4 +1,5 @@
 """
+
 Every number that more than one module or script uses lives here, so a
 sensitivity run changes one value in one place.
 
@@ -44,6 +45,11 @@ MPH_TO_MS = 0.44704
 KMH_TO_MS = 1 / 3.6
 GRAVITY = 9.81  # m/s^2
 
+# Reference speed for the platooning saving delta_ref (paper Sec. 5). Lammert
+# tested at 55-70 mph, NACFE quotes about 60 mph and Peloton 64 mph, so 65 mph
+# sits inside the range where the savings figures were measured.  [ASSUMED]
+V_REF = 65 * MPH_TO_MS  # m/s, about 29.06
+
 # ---------------------------------------------------------------------------
 # Vehicles (IDM parameters)
 # ---------------------------------------------------------------------------
@@ -51,12 +57,16 @@ GRAVITY = 9.81  # m/s^2
 # validated against linear theory.  [SRC treiber2000]
 CAR = IDMParams()
 
-# Human-driven trucks (uncoupled, or no equipment). Truck column of Table 1
-# in Kesting, Treiber & Helbing (2010): v0 85 km/h, T 2.0 s, s0 4 m,
+# Human-driven trucks (uncoupled, or no equipment). Parameters follow the truck
+# column of Table 1 in Kesting, Treiber & Helbing (2010): T 2.0 s, s0 4 m,
 # a 0.7 m/s^2, b 2.0 m/s^2, delta 4.  [SRC kesting2010]
+# Desired speed: Kesting's 85 km/h is a German truck limit. On a US interstate
+# trucks run near the reference speed, and with 85 km/h (52.8 mph) the speed
+# factor kappa could never exceed (23.6/29.1)^2 = 0.66 even in free flow.
+# So v0 = V_REF here.  [ASSUMED] Replace if you find an I-24 truck free-flow speed.
 # Length: tractor + 53 ft trailer is roughly 21-23 m.  [ASSUMED]
 TRUCK = IDMParams(
-    v0=85 * KMH_TO_MS,
+    v0=V_REF,
     T=2.0,
     s0=4.0,
     a=0.7,
@@ -128,31 +138,40 @@ RDS = RDSStations()
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Economics:
-    fuel_cost_per_mi: float = 0.482        # f, $/mi, 2025 average  [SRC atri2026]
-    eligible_miles_per_yr: float = 65_000  # M, platoon-eligible highway miles  [ASSUMED]
-    # delta: team-average fuel saved while coupled. The lead saves less than
-    # the follower, which matters for who agrees to lead.
-    savings_coupled: float = 0.04          # [SRC nacfe2016, lammert2014 low end]
-    equipment_cost: float = 1_050          # K, $ per truck  [SRC nacfe2016 low]
-    payback_required_yr: float = 1.5       # P_req  [SRC sujan2022]
-    # Only the annualised break-even u* uses these two, not the payback rule.
-    discount_rate: float = 0.07            # i  [ASSUMED]
-    equipment_life_yr: int = 5             # n  [ASSUMED]
-    # Recurring costs. Zero in the base case, varied in sensitivity.
-    operating_cost_per_mi: float = 0.0     # c_op  [ASSUMED]
-    coordination_cost_per_yr: float = 0.0  # c_coord  [ASSUMED]
-    lead_penalty_per_yr: float = 0.0       # c_lead  [ASSUMED]
-    hassle_cost_per_yr: float = 0.0        # H  [ASSUMED]
+    """Inputs to the payback model (paper Sec. 5). Symbols in brackets."""
+    fuel_cost_per_mi: float = 0.482         # [f_ref] $/mi, 2025 average  [SRC atri2026]
+    annual_miles: float = 110_000           # [M] mi/yr per tractor  [SRC nacfe2016 p.59]
+    # delta_ref: team-average fuel saved PER COUPLED MILE at v_ref. NACFE's
+    # calculator uses 7.5% (follower) and 3% (lead), 50/50, so 5.25%.
+    # Do NOT use NACFE's "about 4%": that already includes a 75% platooning share.
+    savings_coupled: float = 0.0525         # [delta_ref]  [SRC nacfe2016 p.45, p.59]
+    v_ref: float = V_REF                    # [v_ref] m/s  [ASSUMED, see V_REF]
+    equipment_cost: float = 1_050           # [K] $/truck, platooning-specific  [SRC nacfe2016 p.59]
+    payback_required_yr: float = 1.5        # [P_req] fleet mean expectation, 18 months  [SRC sujan2022, citing the ATRI survey for FHWA DATP]
+    discount_rate: float = 0.07             # [i]  [ASSUMED]
+    equipment_life_yr: int = 5              # [n]  [ASSUMED]
+    # Recurring costs. R = c_op*M + c_coord + c_lead + H.
+    operating_cost_per_mi: float = 0.0      # [c_op] per mile of ALL operation
+    coordination_cost_per_yr: float = 200.0 # [c_coord] subscription  [SRC nacfe2016 p.59]
+    lead_penalty_per_yr: float = 0.0        # [c_lead]  [ASSUMED]
+    hassle_cost_per_yr: float = 100.0       # [H] maintenance $50 + training $50  [SRC nacfe2016 p.59]
+    # Driver incentive, paid per COUPLED mile. It is not part of R because it
+    # scales with uptime. economics.delta_net() subtracts it from delta_ref.
+    # [DECIDE B] whether the base case nets it out. NACFE's calculator does.
+    coupled_mile_cost: float = 0.0075       # $/coupled mi  [SRC nacfe2016 p.59]
 
 
 ECON = Economics()
 
 # (low, high) for the payback band and the sensitivity runs. Read-only.
 ECON_RANGES = MappingProxyType({
-    "savings_coupled": (0.04, 0.07),          # [SRC nacfe2016]
-    "equipment_cost": (1_050, 2_800),         # [SRC nacfe2016]
-    "payback_required_yr": (0.8, 1.5),        # [SRC sujan2022]; 0.8 ~ 10-month mean
-    "fuel_cost_per_mi": (0.482, 0.482 * 1.6), # high: diesel up ~60% since 2025  [SRC fleetowner2026]
+    # low: Lammert team minimum; high: NACFE closed-track pair average (7.0%)
+    "savings_coupled": (0.037, 0.07),           # [SRC lammert2014, nacfe2016 p.39]
+    # 1,050 = platooning-specific; 2,800 adds collision avoidance ($1,500) and
+    # adaptive cruise control ($250) for fleets that lack them.
+    "equipment_cost": (1_050, 2_800),           # [SRC nacfe2016 p.59]
+    "payback_required_yr": (0.8, 1.5),          # 0.8 = owner-operator mean (10 mo), 1.5 = fleet mean (18 mo)  [SRC sujan2022]
+    "fuel_cost_per_mi": (0.482, 0.482 * 1.6),   # high: diesel up ~60% since 2025  [SRC fleetowner2026]
 })
 
 
