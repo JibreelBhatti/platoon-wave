@@ -105,13 +105,17 @@ SIM = SimSettings()
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class WaveXGrid:
-    speed_matrix_file: Path = DATA_RAW / "wavex" / "lane_1_speed_matrix.csv"
+    motion_dir: Path = DATA_RAW / "wavex" / "MOTION"   # <motion_dir>/<date>/lane_1_speed_matrix.csv
+    date: str = "2024-07-09"      # [VERIFIED C] chosen day
+    n_usable: int = 187           # [VERIFIED C] leading columns with <15% missing (3.74 mi)
+    max_gap_t: int = 5            # [DECIDE C] fill NaN runs up to 5 rows (20 s) in time
+    max_gap_x: int = 5            # [DECIDE C] ... and up to 5 columns (0.1 mi) in space
     dt_s: float = 4.0             # one row per 4 s
     dx_mi: float = 0.02           # one column per 0.02 mi
     n_times: int = 3600
     n_positions: int = 215
     speed_to_ms: float = MI_TO_M  # file stores mi/s; multiply to get m/s
-    col0_is_downstream: bool | None = None  # [DECIDE C] check in a notebook first
+    col0_is_downstream: bool | None = True  # [VERIFIED C] col 0 = downstream; notebook lag test, waves ~12 mph upstream
     # Orientation check: stop-and-go waves on I-24 W move upstream at
     # about 12-13 mph, so wave stripes must slope against traffic.
     expected_wave_speed_mph: float = 12.5   # [SRC gloudemans2023]
