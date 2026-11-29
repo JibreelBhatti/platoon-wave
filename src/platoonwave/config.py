@@ -119,7 +119,7 @@ class WaveXGrid:
     # Orientation check: stop-and-go waves on I-24 W move upstream at
     # about 12-13 mph, so wave stripes must slope against traffic.
     expected_wave_speed_mph: float = 12.5   # [SRC gloudemans2023]
-    lane_amplitude_ratio: float = 1.0       # r; [DECIDE lane check] 1.0 until measured
+    lane_amplitude_ratio: float = 1.0       # r; [DECIDE J] 1.0 = conservative. Ji et al. 2024 (one day, 2022): ~0.8 for lanes 3-4 vs HOV
 
 
 WAVEX = WaveXGrid()

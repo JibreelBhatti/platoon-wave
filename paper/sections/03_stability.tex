@@ -21,7 +21,7 @@ For small deviations $\delta s$, $\delta v$ and $\delta v_{\mathrm{lead}}$ from 
 
 \subsection{Transfer function and the stability margin}
 
-Let the leader's speed oscillate as $\delta v_{\mathrm{lead}}=\varepsilon e^{i\omega t}$, and look for a response $\delta v = G\varepsilon e^{i\omega t}$ and $\delta s = S\varepsilon e^{i\omega t}$, where $G$ is the complex amplitude ratio. Substituting into Eqs.~\eqref{eq:lin-gap}--\eqref{eq:lin-speed} gives
+Let the leader's speed oscillate as $\delta v_{\mathrm{lead}}=\varepsilon e^{i\omega t}$, and look for a response $\delta v = G\varepsilon e^{i\omega t}$ and $\delta s = S\varepsilon e^{i\omega t}$, where $G$ is the complex amplitude ratio. Substituting into Eqns.~\eqref{eq:lin-gap}--\eqref{eq:lin-speed} gives
 \[
   i\omega S = 1-G, \qquad i\omega G = f_s S + f_{\Delta V}(1-G) + f_v G .
 \]
@@ -61,9 +61,9 @@ and a small disturbance grows like $e^{\sigma t}$ if $\sigma>0$. Because the per
 
 Linear theory predicts only whether waves start to grow. Their eventual size is set by the model's nonlinearity, which saturates growing waves into stop-and-go cycles (Section~\ref{sec:sweep}).
 
-\subsection{Results for the default car parameters}
+\subsection{Results for cars and trucks}
 
-Table~\ref{tab:stability} evaluates the margin across speeds for the car parameters. The car IDM is string-unstable below a critical speed of $22.95$~m/s ($51.3$~mph) and stable above it. In other words, the model predicts that congested traffic amplifies slowdowns while free-flowing highway traffic damps them. Within the unstable range, each vehicle amplifies the worst-case frequency by up to 3.5\%. That compounds quickly: across 22 vehicles, a linear wave at 5~m/s roughly doubles in amplitude. For the ring-road setting above ($v_e=3.01$~m/s, $m=-0.0554$~s$^{-2}$), linear theory predicts that a single brief brake tap grows into a wave. Section~\ref{sec:ring} tests this prediction by simulation.
+Tables~\ref{tab:stability1} and~\ref{tab:stability2} evaluate the margin across speeds for the car and truck parameters.
 
 \begin{table}[H]
 \centering
@@ -79,7 +79,72 @@ $v_e$ (m/s) & $v_e$ (mph) & $m$ (s$^{-2}$) & $\max_\omega |G|$ & shortest growin
 \bottomrule
 \end{tabular}
 \caption{Linear string stability of the car IDM. The shortest growing period is $2\pi/\omega_c$. The gain over 22 vehicles is $(\max_\omega|G|)^{22}$, the linear amplification of the worst-case frequency.}
-\label{tab:stability}
+\label{tab:stability1}
 \end{table}
 
-\TODO{Add the same rows for the truck parameters (5--20 m/s, since the truck $v_0$ is 23.6 m/s) and the truck critical speed. With $T=2.0$~s, human-driven trucks may be more stable than cars, which bears on whether a truck is a natural wave absorber.}
+The car IDM is string-unstable below a critical speed of $22.95$~m/s ($51.3$~mph) and stable above it. In other words, the model predicts that congested traffic amplifies slowdowns while free-flowing highway traffic damps them. Within the unstable range, each vehicle amplifies the worst-case frequency by up to 3.5\%. That compounds quickly: across 22 vehicles, a linear wave at 5~m/s roughly doubles in amplitude. For the ring-road setting above ($v_e=3.01$~m/s, $m=-0.0554$~s$^{-2}$), linear theory predicts that a single brief brake tap grows into a wave. Section~\ref{sec:ring} tests this prediction by simulation.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrrrrr}
+\toprule
+$v_e$ (m/s) & $v_e$ (mph) & $m$ (s$^{-2}$) & $\max_\omega |G|$ & shortest growing period (s) & gain over 22 vehicles \\
+\midrule
+\multicolumn{6}{l}{\emph{Cars}} \\
+5.0  & 11.2 & $-0.0413$ & 1.035 & 22 & 2.14 \\
+10.0 & 22.4 & $-0.0238$ & 1.032 & 29 & 1.99 \\
+15.0 & 33.6 & $-0.0139$ & 1.022 & 38 & 1.63 \\
+20.0 & 44.7 & $-0.0051$ & 1.008 & 62 & 1.18 \\
+25.0 & 55.9 & $+0.0033$ & 1.000 & -- & 1.00 \\
+\midrule
+\multicolumn{6}{l}{\emph{Trucks}} \\
+5.0  & 11.2 & $-0.0375$ & 1.067 & 23  & 4.16 \\
+10.0 & 22.4 & $-0.0211$ & 1.055 & 31  & 3.22 \\
+15.0 & 33.6 & $-0.0111$ & 1.033 & 42  & 2.04 \\
+20.0 & 44.7 & $-0.0016$ & 1.002 & 110 & 1.06 \\
+25.0 & 55.9 & $+0.0062$ & 1.000 & --  & 1.00 \\
+28.0 & 62.6 & $+0.0066$ & 1.000 & --  & 1.00 \\
+\bottomrule
+\end{tabular}
+\caption{Linear string stability of the car and truck IDM (parameters in Table~\ref{tab:idm-params}). The shortest growing period is $2\pi/\omega_c$. The gain over 22 vehicles is $(\max_\omega|G|)^{22}$, the linear amplification of the worst-case frequency along a string of 22 identical vehicles. For trucks this is a hypothetical all-truck string. Computed by \texttt{scripts/s1b\_stability\_table.py}, which reproduces the car rows independently of \texttt{stability.py}.}
+\label{tab:stability2}
+\end{table}
+
+Trucks are string-stable over a wider range of speeds than cars. Their critical speed is $20.88$~m/s ($46.7$~mph), against $22.95$~m/s ($51.3$~mph) for cars. Between these two speeds, a string of human-driven trucks damps disturbances that a string of cars amplifies.
+
+Below their critical speed, however, trucks amplify disturbances more than cars do. At 5~m/s each truck amplifies the worst-case frequency by 6.7\%, nearly twice the 3.5\% of a car, and the gain over 22 vehicles is 4.16 against 2.14. To find the cause, we replaced one truck parameter at a time with its car value (Table~\ref{tab:param-swap}). The truck's larger jam distance $s_0$ accounts for the whole difference: with the car's $s_0=2$~m and every other truck parameter unchanged, the gain at 5~m/s falls to 1.034, the car's value. The truck's larger comfortable deceleration $b$ contributes part of the difference and its lower acceleration $a$ a little. The truck's longer time headway works in the opposite direction. With the car's $T=1.6$~s, the gain rises to 1.097. The desired speed $v_0$ has no effect at this speed.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Truck model & $m$ at 5~m/s (s$^{-2}$) & $\max_\omega|G|$ at 5~m/s \\
+\midrule
+Truck, all parameters as in Table~\ref{tab:idm-params} & $-0.0375$ & 1.067 \\
+\quad with car $s_0$ (2~m) & $-0.0317$ & 1.034 \\
+\quad with car $b$ (1.67~m/s$^2$) & $-0.0335$ & 1.052 \\
+\quad with car $a$ (0.73~m/s$^2$) & $-0.0373$ & 1.061 \\
+\quad with car $v_0$ (33.3~m/s) & $-0.0376$ & 1.067 \\
+\quad with car $T$ (1.6~s) & $-0.0530$ & 1.097 \\
+\midrule
+Car & $-0.0413$ & 1.035 \\
+\bottomrule
+\end{tabular}
+\caption{Which truck parameter makes trucks less stable than cars in congestion. Each row replaces one truck parameter with its car value. The effects interact, so they do not add.}
+\label{tab:param-swap}
+\end{table}
+
+A low-speed approximation shows why $s_0$ and $b$ matter. Well below the desired speed, the free-road term $(v_e/v_0)^{\delta}$ is negligible, so the equilibrium gap equals the desired gap, $s_e\approx s^*_e=s_0+v_eT$. The partial derivatives of Eq.~\eqref{eq:partials} then reduce to
+\begin{equation}
+  f_s\approx\frac{2a}{s_e}, \qquad
+  f_{\Delta V}\approx\frac{v_e}{s_e}\sqrt{\frac{a}{b}}, \qquad
+  f_v\approx-\frac{2aT}{s_e},
+\end{equation}
+and the margin of Eq.~\eqref{eq:margin} becomes
+\begin{equation}
+  m\;\approx\;\frac{2a}{s_e^2}\left(aT^2+v_eT\sqrt{\frac{a}{b}}-s_0-v_eT\right).
+  \label{eq:margin-lowspeed}
+\end{equation}
+A string is therefore unstable at low speed whenever $s_0+v_eT>aT^2+v_eT\sqrt{a/b}$. A larger jam distance $s_0$ raises the left side. A larger $b$ shrinks $\sqrt{a/b}$, which weakens the driver's response to closing speed, the term that damps disturbances. Both push toward instability, as Table~\ref{tab:param-swap} shows. The approximation is accurate at congested speeds: at 5~m/s it gives $m=-0.0415$~s$^{-2}$ for cars and $-0.0377$~s$^{-2}$ for trucks, against exact values of $-0.0413$ and $-0.0375$. It also explains a detail of the swap experiment. Near standstill the condition reduces to $s_0>aT^2$. For the real truck $aT^2=2.8$~m is below $s_0=4$~m, so trucks are unstable all the way down to rest. With the car's $s_0=2$~m the inequality reverses, and the modified truck is stable below about 1~m/s. Eq.~\eqref{eq:margin-lowspeed} predicts the sign of $m$ but does not rank vehicle types by how strongly they amplify. Cars have the more negative margin at 5~m/s yet the smaller $\max_\omega|G|$, because the gain also depends on $f_s$, $f_{\Delta V}$ and $f_v$ individually through Eq.~\eqref{eq:transfer}.
+
+This matters for the rest of the report. Stop-and-go waves on I-24 form in congested traffic, well below 46.7~mph (Section~\ref{sec:wavex}). In that regime an ordinary human-driven truck passes waves on in amplified form. A truck becomes a wave absorber only if it is driven by a controller designed for that purpose, which is the subject of a later section.

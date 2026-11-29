@@ -16,19 +16,10 @@ We use I-24 between Nashville and Murfreesboro as the test case. It is among the
 
 The research questions are:
 \begin{enumerate}[Q1.]
-  \item What level of speed-weighted platooning
-  utilization is required for fleets to recover
-  their equipment costs within the timescale
-  they require?
-  \item How do physical and effective platooning
-  uptime change as more lead trucks absorb waves,
-  and how much of the improvement is private
-  benefit versus spillover from other adopters?
-  \item Is there an adoption level beyond which
-  fleets join on their own?
-  \item If so, what is the smallest one-time incentive
-  that gets adoption past it, and how does its cost
-  compare with the fuel and CO$_2$ saved?
+  \item What level of speed-weighted platooning utilization is required for fleets to recover their equipment costs within the timescale they require?
+  \item How do physical and effective platooning uptime change as more lead trucks absorb waves, and how much of the improvement is private benefit versus spillover from other adopters?
+  \item Is there an adoption level beyond which fleets join on their own?
+  \item If so, what is the smallest one-time incentive that gets adoption past it, and how does its cost compare with the fuel and CO$_2$ saved?
 \end{enumerate}
 
-This document records the derivations, code and results in the order they were built. Sections~\ref{sec:idm}--\ref{sec:ring} set up the driver model, derive its stability properties and validate the simulator against them. Later sections, in progress, cover the payback threshold, the lead-truck controller, the platoon and energy models, the uptime experiment, the adoption model and the climate benefit.
+This document records the derivations, code and results in the order they were built. Sections~\ref{sec:idm}--\ref{sec:ring} set up the driver model, derive its stability properties and validate the simulator against them. Section~\ref{sec:payback} derives the uptime a fleet needs for platooning to pay back, and Section~\ref{sec:wavex} describes the stop-and-go waves on I-24 that platoons must drive through. Later sections, in progress, cover the lead-truck controller, the platoon and energy models, the uptime experiment, the adoption model and the climate benefit.

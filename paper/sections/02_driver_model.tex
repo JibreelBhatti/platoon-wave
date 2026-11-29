@@ -15,7 +15,7 @@ Let $v$ be a vehicle's speed, $s$ its bumper-to-bumper gap to its leader, and $\
 \end{equation}
 The bracket balances two tendencies. The \emph{free-road term} $(v/v_0)^\delta$ stops acceleration as the driver nears the desired speed $v_0$. The \emph{interaction term} $(s^*/s)^2$ brakes when the actual gap is smaller than the desired gap $s^*$. That desired gap combines a minimum jam distance $s_0$, a time headway $T$, and a dynamic term that adds caution when closing in. The $\max(0,\cdot)$ keeps the dynamic part from becoming negative when the leader pulls away.
 
-We model two vehicle classes. Cars use the original parameters of \citet{treiber2000}. Human-driven trucks use the truck parameters of \citet{kesting2010}: a lower desired speed, a longer time headway, a larger jam distance and gentler acceleration (Table~\ref{tab:idm-params}). Each simulated vehicle carries its own parameter set, so mixed traffic needs no special treatment. We use these literature values throughout. Calibrating them on I-24 trajectories is left for future work.
+We model two vehicle classes. Cars use the original parameters of \citet{treiber2000}. Human-driven trucks use the truck parameters of \citet{kesting2010}: a lower desired speed, a longer time headway, a larger jam distance and gentler acceleration (Table~\ref{tab:idm-params}). We depart from \citet{kesting2010} in one parameter. Their desired truck speed of 85~km/h (53~mph) is well below the speed trucks travel on I-24, so we set $v_0=65$~mph, the reference speed of the payback model in Section~\ref{sec:payback}. Each simulated vehicle carries its own parameter set, so mixed traffic needs no special treatment. We use these literature values throughout. In future work, calibrating them directly on measured I-24 trajectories could provide further validation for the theory.
 
 \begin{table}[H]
 \centering
@@ -23,7 +23,7 @@ We model two vehicle classes. Cars use the original parameters of \citet{treiber
 \toprule
 Symbol & Meaning & Car & Truck & Unit \\
 \midrule
-$v_0$ & desired speed & $120/3.6 \approx 33.3$ & $85/3.6 \approx 23.6$ & m/s \\
+$v_0$ & desired speed & $120/3.6 \approx 33.3$ & $65/2.24 \approx 29.1$ & m/s \\
 $T$ & desired time headway & 1.6 & 2.0 & s \\
 $s_0$ & minimum (jam) gap & 2.0 & 4.0 & m \\
 $a$ & maximum acceleration & 0.73 & 0.7 & m/s$^2$ \\
@@ -32,7 +32,7 @@ $\delta$ & acceleration exponent & 4 & 4 & -- \\
 $\ell$ & vehicle length & 5.0 & 22.0 & m \\
 \bottomrule
 \end{tabular}
-\caption{IDM parameters. Cars: \citet{treiber2000}. Trucks: \citet{kesting2010}, Table~1. The truck length (tractor plus a 53-foot trailer) is our assumption.}
+\caption{IDM parameters. Cars: \citet{treiber2000}. Trucks: \citet{kesting2010}, Table~1, except $v_0$, which we set to 65~mph (see text). The truck length (tractor plus a 53-foot trailer) is our assumption.}
 \label{tab:idm-params}
 \end{table}
 

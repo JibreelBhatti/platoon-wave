@@ -2,9 +2,9 @@
 \section{Implementation and tests}
 \label{app:tests}
 
-The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}.
+The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}. The economic model of Section~\ref{sec:payback} is in \texttt{economics.py}, and the WaveX loader, gap filling, wave statistics and virtual leaders of Section~\ref{sec:wavex} are in \texttt{wavex.py}.
 
-The test suite (\texttt{tests/test\_idm.py} and \texttt{tests/test\_microsim.py}, \TODO{count with \texttt{pytest --collect-only -q}} tests) checks the following properties.
+The test suite (\texttt{tests/test\_idm.py}, \texttt{tests/test\_microsim.py}, \texttt{tests/test\_economics.py} and \texttt{tests/test\_wavex.py}, $82$ tests in total) checks the following properties.
 
 \textbf{Driver model.}
 \begin{itemize}
@@ -22,4 +22,20 @@ The test suite (\texttt{tests/test\_idm.py} and \texttt{tests/test\_microsim.py}
   \item \textbf{Time step.} Results do not change materially when $\Delta t$ is reduced.
   \item \textbf{Open road.} Amplification along a string of followers matches $|G|^n$ to within 3\%.
   \item \textbf{Mixed traffic.} Vehicles with different parameter sets settle at their own equilibrium gaps.
+\end{itemize}
+
+\textbf{Economics.}
+\begin{itemize}
+  \item \textbf{Capital recovery.} $\mathrm{CRF}(i,n)$ matches its closed form and tends to $1/n$ as $i\to0$. Annualized capital cost, net present value and payback agree with hand calculations at the base values.
+  \item \textbf{Inversion.} Payback evaluated at $u_{\mathrm{eff,pay}}^*$ returns $P_{\mathrm{req}}$, net present value at $u_{\mathrm{eff}}^*$ is zero, and payback is infinite when savings do not exceed recurring costs.
+  \item \textbf{Ordering.} Over random parameter draws, $u_{\mathrm{eff,pay}}^*>u_{\mathrm{eff}}^*$ exactly when $P_{\mathrm{req}}<P_{\mathrm{crit}}$.
+  \item \textbf{Published benchmark.} With NACFE's calculator inputs, the model reproduces its payback periods of 23.4, 13.4 and 24.0 months \citep{nacfe2016}.
+\end{itemize}
+
+\textbf{WaveX data.}
+\begin{itemize}
+  \item \textbf{Orientation and trimming.} Flipping and trimming put the downstream end at the largest index and keep exactly the requested columns.
+  \item \textbf{Gap filling.} A short interior gap is filled linearly. A gap longer than the limit is left entirely missing, not partly filled, and gaps at the edges are left untouched.
+  \item \textbf{Virtual leaders.} In a uniform field a leader moves at the field speed. In a time-varying field its position stays within 1~m of the exact solution. A leader that meets missing data raises an error.
+  \item \textbf{Wave statistics.} On a synthetic traveling sine wave, the computed period, wave speed and amplitude match the true values to within 5\%.
 \end{itemize}
