@@ -75,3 +75,16 @@ def test_wave_stats_recover_known_wave():
     assert s.period_s == pytest.approx(600.0, rel=0.05)
     assert s.wave_speed_ms == pytest.approx(5.6, rel=0.05)
     assert s.amplitude_ms == pytest.approx(3.0 / np.sqrt(2), rel=0.05)  # std of a sine: amp/sqrt(2)
+
+
+def test_trailing_field_mean_ignores_missing_and_uses_window():
+    from platoonwave.wavex import mean_speed_lookup, trailing_field_mean
+    v = np.tile(np.arange(10.0)[:, None], (1, 4))          # speed = row index, same in every column
+    v[5, 2] = np.nan
+    f = make_field(v)
+    m = trailing_field_mean(f, window_s=3 * DT)            # 3 rows
+    assert m[6, 0] == pytest.approx((4 + 5 + 6) / 3)
+    assert m[6, 2] == pytest.approx((4 + 6) / 2)           # the missing entry is skipped, not counted as zero
+    assert m[0, 0] == 0.0                                   # shorter window at the start
+    look = mean_speed_lookup(f, 3 * DT)
+    assert look(6 * DT, -50.0) == pytest.approx(m[6, 0])   # positions before the segment clamp to x = 0

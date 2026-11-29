@@ -208,12 +208,19 @@ GASOLINE_KG_CO2_PER_GAL = 8.78  # [SRC epa_hub2025]
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class AbsorberRules:
-    """Wave-absorbing lead truck (Block D)."""
-    target_window_s: float | None = None  # moving-average window for target speed  [DECIDE D]
-    k_p: float | None = None              # proportional gain  [DECIDE D]
-    k_i: float | None = None              # integral gain  [DECIDE D]
-    gap_max: float | None = None          # g_cut: most gap the lead may open  [DECIDE D]
-    gap_min: float | None = None          # g_safe: override below this  [DECIDE D]
+    """Wave-absorbing lead truck (Block D). Closed forms and simulation in controller.py."""
+    rho_levels: tuple[float, ...] = (1.0, 0.9, 0.8, 0.7)  # [DECIDE D] from the D1 table
+    k_g_over_omega: float = 0.2        # [DECIDE D] k_g = 0.2*omega; offset -(1-rho)eps/k_g (D4)
+    omega_n_over_omega: float = 0.2    # [DECIDE D] with integral action: gap-loop natural frequency omega_n = 0.2*omega
+    zeta: float = 0.7                  # [DECIDE D] gap-loop damping ratio; k_g = 2 zeta omega_n, k_i = omega_n^2
+    t_min: float = 1.1                 # [SRC fhwa_datp] shortest ACC time-gap setting in the DATP trucks, s
+    tau_v: float = 2.0                 # [ASSUMED] speed-tracking time constant, s
+    vbar_window_s: float = 180.0       # [ASSUMED] trailing window for the mean-speed estimate, s
+    vbar_round_mph: float | None = None  # None = exact estimate; 10 with clip (30, 70) mimics deployed VSL
+    cutin_rate_safe: float = 1 / 3600  # [ASSUMED] cut-ins per second at the safe gap; range 0.5-4 per hour
+    cutin_ell: float = 50.0            # [ASSUMED] m; risk x e per ell of excess gap; range 25-100
+    rho_design: float = 0.8            # [DECIDE D] knee of the cut-in trade-off (s7, PI, cut-ins on)
+    integral: bool = True              # [DECIDE D] PI carried forward: same absorption, robust to biased v_bar
 
 
 @dataclass(frozen=True)

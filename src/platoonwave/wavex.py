@@ -1,5 +1,4 @@
-"""
-WaveX lane-1 speed field: loading, cleaning, wave statistics, virtual leaders.
+"""WaveX lane-1 speed field: loading, cleaning, wave statistics, virtual leaders.
 
 Pipeline (each step is one function so it can be tested alone):
 
@@ -140,7 +139,9 @@ def build_field(
     date = date or grid.date
     raw = load_speed_matrix(date, grid)
     n_use = usable_columns(raw) if auto_trim else grid.n_usable
-    v = orient_and_trim(raw, n_use, bool(grid.col0_is_downstream))
+    if grid.col0_is_downstream is None:
+        raise ValueError("WAVEX.col0_is_downstream is undecided (None) in config.py: set it to True")
+    v = orient_and_trim(raw, n_use, grid.col0_is_downstream)
     if fill:
         v, was = fill_gaps(v, grid.max_gap_t, grid.max_gap_x)
         frac_filled = float(was.mean())
@@ -291,3 +292,37 @@ def virtual_leaders(
             continue
         out.append({"t0": t0, "t": t, "x": x, "v": v, "skipped": skipped})
     return out
+
+
+# ---------------------------------------------------------------------------
+# detector-style mean speed (input for the lead-truck controller)
+# ---------------------------------------------------------------------------
+def trailing_field_mean(field: SpeedField, window_s: float) -> np.ndarray:
+    """Mean speed over the last window_s seconds at every grid point, ignoring missing entries.
+
+    This is what a roadside detector at that position would report as the recent average speed.
+    """
+    n = max(1, int(round(window_s / field.dt_s)))
+    v = np.nan_to_num(field.v, nan=0.0)
+    ok = (~np.isnan(field.v)).astype(float)
+    cv = np.vstack([np.zeros((1, field.n_x)), np.cumsum(v, axis=0)])
+    co = np.vstack([np.zeros((1, field.n_x)), np.cumsum(ok, axis=0)])
+    k = np.arange(1, field.n_t + 1)
+    lo = np.maximum(0, k - n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (cv[k] - cv[lo]) / (co[k] - co[lo])
+
+
+def mean_speed_lookup(field: SpeedField, window_s: float):
+    """Callable (t, x) -> trailing mean speed at that time and place, x clamped to the segment."""
+    m = trailing_field_mean(field, window_s)
+
+    def vbar(t: float, x: float) -> float:
+        i = min(max(int(round(t / field.dt_s)), 0), field.n_t - 1)
+        j = min(max(int(round(x / field.dx_m)), 0), field.n_x - 1)
+        val = m[i, j]
+        if np.isnan(val):                       # fall back to the mean across the segment at that time
+            val = np.nanmean(m[i])
+        return float(val)
+
+    return vbar
