@@ -203,6 +203,7 @@ def simulate_absorber(
     record_every: int = 1,
     lead_length: float = 5.0,
     vbar_fn: Optional[Callable[[float, float], float]] = None,
+    noise_series: Optional[np.ndarray] = None,
 ) -> AbsorberResult:
     """One lead truck behind a prescribed trajectory, with optional controller and cut-ins.
 
@@ -210,12 +211,17 @@ def simulate_absorber(
     cutins None     no cut-ins.
     vbar_fn         optional (t, x_truck) -> mean speed, overriding the trailing estimate
                     (used for tests and, later, for posted VSL data).
+    noise_series    optional acceleration noise (m/s^2) added at every step, shape (number of
+                    steps,), e.g. one column of the noise used for the human drivers in a queue.
     """
     if cutins is not None and rng is None:
         raise ValueError("cut-ins need an rng")
     t = np.arange(lead_t[0], lead_t[-1] + 1e-9, dt)
     xl = np.interp(t, lead_t, lead_x)
     vl = np.gradient(xl, dt)
+
+    if noise_series is not None and np.shape(noise_series) != (len(t),):
+        raise ValueError(f"noise_series has shape {np.shape(noise_series)}, expected {(len(t),)}")
 
     if absorber is not None:
         safety = replace(truck, T=absorber.t_min)
@@ -286,6 +292,9 @@ def simulate_absorber(
             acc = min(a_ctrl, a_safe)
             if not fb and a_ctrl == a_raw:           # conditional integration: no wind-up
                 q_int += q * dt
+
+        if noise_series is not None:
+            acc += float(noise_series[k])
 
         # cutter accelerations: each follows the vehicle ahead of it by the car IDM
         if cx:

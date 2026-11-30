@@ -191,3 +191,25 @@ def test_switch_hysteresis_prevents_flicker():
     p = replace(pi_params(0.8), v_switch=19.0, switch_band=1.0)
     r = simulate_absorber(t, x, TRUCK, p, dt=0.2, record_every=1, vbar_fn=vb)
     assert np.sum(np.diff(r.active.astype(int)) != 0) <= 1
+
+
+def test_noisy_idm_truck_matches_noisy_microsim_string():
+    """With the same noise, a human-driven truck is the same in both simulators (Experiment B relies on it)."""
+    t = np.arange(0, 600, 0.5)
+    x = np.cumsum(np.full_like(t, 12.0) + 3.0 * np.sin(2 * np.pi * t / 300.0)) * 0.5
+    steps = len(np.arange(t[0], t[-1] + 1e-9, 0.1))
+    noise = 0.2 * np.random.default_rng(8).standard_normal(steps)
+    a = simulate_absorber(t, x, TRUCK, dt=0.1, noise_series=noise)
+    s = simulate_string(t, x, [TRUCK], dt=0.1, noise_series=noise[:, None])
+    assert np.abs(a.x - s.x[:, 1]).max() < 1e-6
+
+
+def test_absorber_noise_series_zero_changes_nothing_and_shape_is_checked():
+    t = np.arange(0, 300, 0.5)
+    x = 10.0 * t
+    steps = len(np.arange(t[0], t[-1] + 1e-9, 0.1))
+    base = simulate_absorber(t, x, TRUCK, dt=0.1)
+    zero = simulate_absorber(t, x, TRUCK, dt=0.1, noise_series=np.zeros(steps))
+    assert np.array_equal(base.x, zero.x)
+    with pytest.raises(ValueError):
+        simulate_absorber(t, x, TRUCK, dt=0.1, noise_series=np.zeros(steps - 1))

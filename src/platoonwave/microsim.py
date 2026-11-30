@@ -166,6 +166,7 @@ def simulate_string(
     accel_noise: float = 0.0,
     noise_tau: float = 2.0,
     rng: Optional[np.random.Generator] = None,
+    noise_series: Optional[np.ndarray] = None,
 ) -> SimResult:
     """Followers 1..N react to a prescribed lead-vehicle trajectory on an open road.
 
@@ -176,6 +177,9 @@ def simulate_string(
                     every follower's IDM acceleration (0 = deterministic). Vehicles
                     with a controller ignore it. Needs rng.
     noise_tau       correlation time of that noise (s).
+    noise_series    alternatively, noise drawn in advance, shape (number of steps, N), added
+                    at each step. A queue simulated in pieces then sees exactly the noise it
+                    would see simulated whole. Not together with accel_noise.
     Followers start at the leader's initial speed, each at its equilibrium gap.
     Returned arrays include the leader as column 0.
     """
@@ -199,7 +203,11 @@ def simulate_string(
     if accel_noise > 0.0:
         if rng is None:
             raise ValueError("accel_noise > 0 needs an rng")
+        if noise_series is not None:
+            raise ValueError("give accel_noise or noise_series, not both")
         noise = OUNoise(n, accel_noise, noise_tau, dt, rng)
+    if noise_series is not None and noise_series.shape != (len(t), n):
+        raise ValueError(f"noise_series has shape {noise_series.shape}, expected {(len(t), n)}")
 
     rec_t, rec_x, rec_v, rec_a = [], [], [], []
     for k, tk in enumerate(t):
@@ -209,6 +217,8 @@ def simulate_string(
         acc = _accelerations(v, gap, v - v_ahead, groups, n)
         if noise is not None:
             acc = acc + noise.step()                 # controllers below overwrite their own vehicles
+        elif noise_series is not None:
+            acc = acc + noise_series[k]
         acc = _apply_overrides(acc, v, gap, v_ahead, tk, controllers, None)
         if k % record_every == 0:
             rec_t.append(tk)

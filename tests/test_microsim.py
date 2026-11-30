@@ -193,3 +193,35 @@ def test_controlled_vehicles_ignore_the_noise():
     res = simulate_string(t, x, [P, P], dt=0.2, controllers=hold,
                           accel_noise=0.5, rng=np.random.default_rng(4))
     assert np.all(res.a[:, 2] == 0.0)
+
+
+def test_noise_drawn_in_advance_matches_noise_drawn_on_the_fly():
+    t, x = _wavy_leader()
+    n, dt = 4, 0.2
+    steps = len(np.arange(t[0], t[-1] + 1e-9, dt))
+    gen = OUNoise(n, 0.2, 2.0, dt, np.random.default_rng(5))
+    series = np.array([gen.step() for _ in range(steps)])
+    a = simulate_string(t, x, [P] * n, dt=dt, accel_noise=0.2, rng=np.random.default_rng(5))
+    b = simulate_string(t, x, [P] * n, dt=dt, noise_series=series)
+    np.testing.assert_array_equal(a.x, b.x)
+
+
+def test_a_queue_simulated_in_two_pieces_matches_the_whole():
+    """Nobody reacts to the vehicles behind, so the back half can follow the front half's last vehicle."""
+    t, x = _wavy_leader()
+    dt, n = 0.2, 8
+    steps = len(np.arange(t[0], t[-1] + 1e-9, dt))
+    gen = OUNoise(n, 0.2, 2.0, dt, np.random.default_rng(6))
+    series = np.array([gen.step() for _ in range(steps)])
+    whole = simulate_string(t, x, [P] * n, dt=dt, noise_series=series)
+    front = simulate_string(t, x, [P] * 4, dt=dt, noise_series=series[:, :4])
+    back = simulate_string(front.t, front.x[:, 4], [P] * 4, lead_length=P.length, dt=dt,
+                           noise_series=series[:, 4:])
+    # the back half sees its leader's speed as a numerical derivative of position, so allow a few cm
+    assert np.abs(back.x[:, 1:] - whole.x[:, 5:]).max() < 0.05
+
+
+def test_noise_series_shape_is_checked():
+    t, x = _wavy_leader(60.0)
+    with pytest.raises(ValueError):
+        simulate_string(t, x, [P] * 2, dt=0.2, noise_series=np.zeros((3, 2)))
