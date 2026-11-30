@@ -9,7 +9,7 @@ Truck platooning is such a lever. When trucks linked by vehicle-to-vehicle radio
 
 Much of that traffic disruption comes from stop-and-go waves, which form without any accident or bottleneck because each driver over-reacts slightly to the vehicle ahead. A single controlled vehicle can dissolve such waves on a ring road \citep{stern2018}, and the CIRCLES consortium ran 100 smoothing vehicles on Interstate 24 near Nashville in 2022 \citep{ameli2024}. Smoothing has an adoption problem of its own, however: the smoothing car gains little itself.
 
-This report connects the two. A platoon's lead truck that absorbs waves instead of passing them on keeps its own platoon coupled longer, and it also smooths traffic for every vehicle behind it, including other platoons. If enough trucks do this, waves become rarer, every platoon stays coupled longer, platooning pays better, and more fleets join. We study whether this feedback loop exists, how strong it is, and whether it creates a tipping point that a one-time public incentive could push adoption past.
+This report connects the two. A platoon's lead truck that absorbs waves instead of passing them on brakes and re-accelerates less. That saves its own fleet fuel whether or not the platoon is coupled, and it smooths traffic for every vehicle behind it, including other platoons. The absorber runs on the sensors and vehicle-to-vehicle link that platooning already requires. We first expected absorption to keep platoons coupled longer. It does not (Section~\ref{sec:uptime}), but its own fuel saving is several times larger than the saving from coupling. We study whether this private saving makes platooning pay where it otherwise would not, whether adoption feeds on itself as more fleets smooth the traffic they share, and whether a one-time public incentive could push adoption past a tipping point.
 
 We use I-24 between Nashville and Murfreesboro as the test case. It is among the worst truck bottlenecks in Tennessee \citep{tdot2025}, trucks make up about 30\% of its traffic \citep{tdot2025}, its variable speed limit signs already broadcast a target speed \citep{gu_han2025}, and the I-24 MOTION testbed records its traffic waves in detail \citep{gloudemans2023}.
 
@@ -17,7 +17,7 @@ We use I-24 between Nashville and Murfreesboro as the test case. It is among the
 The research questions are:
 \begin{enumerate}[Q1.]
   \item What level of speed-weighted platooning utilization is required for fleets to recover their equipment costs within the timescale they require?
-  \item How do physical and effective platooning uptime change as more lead trucks absorb waves, and how much of the improvement is private benefit versus spillover from other adopters?
+  \item How do uptime and fuel use change when a platoon's lead truck absorbs waves, and how much of the benefit goes to the absorbing fleet versus the traffic behind it?
   \item Is there an adoption level beyond which fleets join on their own?
   \item If so, what is the smallest one-time incentive that gets adoption past it, and how does its cost compare with the fuel and CO$_2$ saved?
 \end{enumerate}
