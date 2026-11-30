@@ -7,7 +7,8 @@ Run from the repo root (needs s0c_wavex.py outputs):
 
 For each virtual leader and seed:
   1. simulate the lead truck behind the traffic (controller.simulate_absorber), with lead-gap cut-ins:
-     "idm" = human-driven truck, "absorber" = PI absorber at ABSORBER.rho_design;
+     "idm" = human-driven truck, "absorber" = PI absorber at ABSORBER.rho_design (always on),
+     "switched" = the same absorber, active only while the local mean speed is above ABSORBER.v_switch_mph;
   2. simulate the follower behind that lead truck (platoon.simulate_platoon), with inter-truck cut-ins;
   3. compute uptime u, speed factor kappa and effective uptime u_eff = u kappa for the pair.
 Both lead configurations see the same leaders and seeds, so their difference is a paired comparison.
@@ -49,7 +50,7 @@ def design_wave() -> tuple[float, float]:
     return float(np.sqrt(2) * wk["amplitude_ms"].median()), float(2 * np.pi / wk["period_s"].median())
 
 
-def absorber_params(amp: float, omega: float) -> AbsorberParams:
+def absorber_params(amp: float, omega: float, switched: bool = False) -> AbsorberParams:
     ab = config.ABSORBER
     if ab.integral:
         k_g, k_i = pi_gains(ab.omega_n_over_omega * omega, ab.zeta)
@@ -58,7 +59,9 @@ def absorber_params(amp: float, omega: float) -> AbsorberParams:
     rho = ab.rho_design
     return AbsorberParams(rho=rho, k_g=k_g, k_i=k_i, t_min=ab.t_min, tau_v=ab.tau_v,
                           swing_budget=float(safe_swing(amp, omega, rho, k_g, ab.t_min, k_i)),
-                          vbar_window_s=ab.vbar_window_s, vbar_round_mph=ab.vbar_round_mph)
+                          vbar_window_s=ab.vbar_window_s, vbar_round_mph=ab.vbar_round_mph,
+                          v_switch=ab.v_switch_mph * MPH if switched else None,
+                          switch_band=ab.switch_band_mph * MPH)
 
 
 def run_pair(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn) -> dict:
@@ -94,12 +97,14 @@ def paired(runs: pd.DataFrame, by: list[str]) -> pd.DataFrame:
         row = dict(zip(by, key if isinstance(key, tuple) else (key,)))
         n = len(g)
         row["n_leaders"] = n
+        cfgs = [c for c in g["u"].columns if c != "idm"]
         for metric in ("u", "u_eff"):
-            for cfg in ("idm", "absorber"):
+            row[f"{metric}_idm"] = g[(metric, "idm")].mean()
+            for cfg in cfgs:
                 row[f"{metric}_{cfg}"] = g[(metric, cfg)].mean()
-            d = g[(metric, "absorber")] - g[(metric, "idm")]
-            row[f"d_{metric}"] = d.mean()
-            row[f"d_{metric}_ci"] = 1.96 * d.std() / np.sqrt(n) if n > 1 else np.nan
+                d = g[(metric, cfg)] - g[(metric, "idm")]
+                row[f"d_{metric}_{cfg}"] = d.mean()
+                row[f"d_{metric}_{cfg}_ci"] = 1.96 * d.std() / np.sqrt(n) if n > 1 else np.nan
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -111,7 +116,10 @@ def figure(by_speed: pd.DataFrame, suffix: str) -> None:
     ax.plot(x, by_speed["u_eff_idm"], color=GRAY, lw=2, marker="s", ms=7, mec="white", mew=1.5,
             label="behind a human-driven lead truck")
     ax.plot(x, by_speed["u_eff_absorber"], color=ORANGE, lw=2, marker="o", ms=7, mec="white", mew=1.5,
-            label="behind the absorbing lead truck")
+            label="behind the absorbing lead truck (always on)")
+    if "u_eff_switched" in by_speed:
+        ax.plot(x, by_speed["u_eff_switched"], color=BLUE, lw=2, marker="^", ms=7, mec="white", mew=1.5,
+                label="behind the absorbing lead truck (switched)")
     for xi, n in zip(x, by_speed["n_leaders"]):
         ax.text(float(xi), ax.get_ylim()[0], f"n={n}", ha="center", va="bottom", fontsize=7, color=GRAY)
     ax.set_xticks(x, labels)
@@ -137,7 +145,8 @@ def main() -> None:
 
     amp, omega = design_wave()
     pl, ab = config.PLATOON, config.ABSORBER
-    lead_cfgs = {"idm": None, "absorber": absorber_params(amp, omega)}
+    lead_cfgs = {"idm": None, "absorber": absorber_params(amp, omega),
+                 "switched": absorber_params(amp, omega, switched=True)}
     follower = FollowerParams(h=pl.h, k_s=pl.k_s, k_v=pl.k_v, k_a=pl.k_a)
     rules = CouplingRules(v_off=pl.v_off, v_on=pl.v_on, t_form=pl.t_form, h_aero=pl.h_aero)
     if args.no_cutins:

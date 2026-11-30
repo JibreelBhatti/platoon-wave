@@ -1,0 +1,159 @@
+% sections/08_platoon_energy.tex -- the platoon behind the lead truck, and the energy model (Block E)
+\section{The platoon and its energy use}
+\label{sec:platoon}
+
+The lead truck of Section~\ref{sec:controller} is the front of a two-truck platoon. This section models the second truck, the rules under which the pair counts as coupled, the cut-ins that break it apart, and the fuel both trucks and the traffic behind them burn. It derives what the coupling rules imply for wave absorption before the simulations in the following sections test it.
+
+\subsection{Follower control and string stability}
+\label{sec:platoon-follower}
+
+The follower keeps a constant time gap $h$ to the lead truck,
+\begin{equation}
+  \dot v_F=k_s\,(g_F-s_0-h\,v_F)+k_v\,(v_0-v_F)+k_a\,\dot v_0 ,
+  \label{eq:follower}
+\end{equation}
+with gap gain $k_s$, speed gain $k_v$ and a feedforward gain $k_a$ on the lead truck's acceleration, which a connected platoon receives by radio. With $k_a=0$ this is adaptive cruise control (ACC), and with $k_a>0$ cooperative adaptive cruise control (CACC). Linearizing about steady following and using $\dot{\tilde g}_F=\tilde v_0-\tilde v_F$, the transfer function from lead speed to follower speed is
+\begin{equation}
+  G(s)=\frac{k_as^2+k_vs+k_s}{s^2+(k_v+k_sh)s+k_s}.
+\end{equation}
+As in Section~\ref{sec:stability}, string stability requires $|G(i\omega)|\le1$ at every frequency. Comparing squared magnitudes,
+\begin{equation}
+  |\mathrm{den}|^2-|\mathrm{num}|^2=\omega^2\left[(1-k_a^2)\,\omega^2-2k_s(1-k_a)+2k_vk_sh+k_s^2h^2\right].
+  \label{eq:follower-margin}
+\end{equation}
+Without feedforward the bracket is $\omega^2+k_s(2k_vh+k_sh^2-2)$, so the follower is string stable if and only if $2k_vh+k_sh^2\ge2$. At a platooning time gap of $h=0.6$~s, the short end of the CACC range in the FHWA deployment assessment \citep{fhwa_datp}, and $k_s=0.2$~s$^{-2}$, this requires $k_v\ge1.61$~s$^{-1}$: a 2~m/s speed error alone would command more than 3~m/s$^2$ of acceleration, aggressive for a heavy truck. With full feedforward, $k_a=1$, the bracket in Eq.~\eqref{eq:follower-margin} reduces to $k_sh(2k_v+k_sh)>0$, and the follower is string stable for any positive gains and any time gap. Feedforward is what makes short platooning gaps compatible with gentle feedback. We use $k_a=1$, $k_s=0.2$~s$^{-2}$ and $k_v=0.6$~s$^{-1}$, which give a well-damped gap loop (natural period about 14~s, damping ratio about 0.8), and cap the follower's braking at 6~m/s$^2$. These gains are our assumption. The ideal model ignores communication delay and actuator lag, which can break string stability at high frequency.
+
+\subsection{Coupling, uptime and the speed factor}
+\label{sec:platoon-coupling}
+
+Deployed systems dissolve the platoon at low speed: Peloton platoons dissolve automatically below 40~mph \citep{peloton2019}, and an earlier description gives 35~mph \citep{peloton_tops}. We model coupling as a state machine driven by the lead truck's speed $v_0$:
+\begin{itemize}
+  \item the platoon \emph{dissolves} when $v_0<v_{\mathrm{off}}=40$~mph, or when a vehicle cuts in between the trucks;
+  \item it \emph{re-forms} once $v_0$ has stayed above $v_{\mathrm{on}}=45$~mph for $T_{\mathrm{form}}=30$~s with no vehicle between the trucks;
+  \item while engaged, the pair counts as coupled for drag ($\chi=1$) when the gap is at most $h_{\mathrm{aero}}v_F$, with $h_{\mathrm{aero}}=0.84$~s, Peloton's 80~ft maximum target gap at 65~mph \citep{fdot_datp}.
+\end{itemize}
+The hysteresis between $v_{\mathrm{off}}$ and $v_{\mathrm{on}}$ keeps the platoon from flickering at the threshold. Its width and $T_{\mathrm{form}}$ are assumptions. Uptime $u$, the speed factor $\kappa$ and effective uptime $u_{\mathrm{eff}}=u\kappa$ are measured exactly as in Section~\ref{sec:payback-uptime}. Weighting by distance and by $(v/v_{\mathrm{ref}})^2$ means that coupled miles at low speed add to $u$ but contribute little to $u_{\mathrm{eff}}$, since drag scales with $v^2$.
+
+\subsection{When can absorption keep a platoon coupled?}
+\label{sec:platoon-rescue}
+
+Let the lead truck's speed be $\bar v+A_0\sin\omega t$, where $A_0=A|H(i\omega)|$ is the wave it passes on (Section~\ref{sec:controller-law}). The fraction of time below the dissolve speed is
+\begin{equation}
+  f(A_0)=\begin{cases}
+  0, & A_0\le \bar v-v_{\mathrm{off}},\\[2pt]
+  \dfrac1\pi\arccos\!\left(\dfrac{\bar v-v_{\mathrm{off}}}{A_0}\right), & |\bar v-v_{\mathrm{off}}|<A_0,\\[6pt]
+  1, & A_0\le v_{\mathrm{off}}-\bar v ,
+  \end{cases}
+  \label{eq:time-below}
+\end{equation}
+since below-threshold speeds occupy an interval of angular length $2\arccos((\bar v-v_{\mathrm{off}})/A_0)$ around each trough. A platoon whose mean speed is above the threshold never dissolves if the trough clears it, $\bar v-A_0\ge v_{\mathrm{off}}$, and dissolves once per wave otherwise. Combining this with the bound of Eq.~\eqref{eq:residual-bound}, an initially coupled platoon is kept together by an ideal absorber with gap allowance $\Delta g$ if and only if
+\begin{equation}
+  v_{\mathrm{off}}+\max(0,\,A-\omega\Delta g)\le\bar v<v_{\mathrm{off}}+A ,
+\end{equation}
+a band of width $W=\min(A,\omega\Delta g)$. For the median I-24 wave and $\Delta g=100$~m, $W=1.09$~m/s, or 2.4~mph: complete rescue is possible only for mean speeds of about 49 to 51.5~mph (Table~\ref{tab:rescue}). Complete rescue is therefore a narrow effect, and the continuous effect of damping matters more.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrrr}
+\toprule
+\shortstack{Mean speed\\$\bar v$ (mph)} & \shortstack{$\bar v-v_{\mathrm{off}}$\\(m/s)} & \shortstack{Critical residual\\$(\bar v-v_{\mathrm{off}})/A$} & \shortstack{Gap allowance\\needed (m)} \\
+\midrule
+42 & 0.89 & 0.17 & 390 \\
+45 & 2.24 & 0.43 & 267 \\
+50 & 4.47 & 0.87 & 62 \\
+55 & 6.71 & 1.30 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Gap allowance an ideal absorber needs to keep a platoon coupled through the median I-24 wave ($A=5.15$~m/s, $\omega=0.0109$~rad/s, $v_{\mathrm{off}}=40$~mph), $\Delta g\ge(A-(\bar v-v_{\mathrm{off}}))/\omega$. At 55~mph the platoon never dissolves.}
+\label{tab:rescue}
+\end{table}
+
+\subsection{Partial damping with hysteresis}
+\label{sec:platoon-partial}
+
+When the speed crosses both thresholds, write $\theta=\omega t$ and $\alpha_j=\arcsin((v_j-\bar v)/A_0)$ for $j\in\{\mathrm{off},\mathrm{on}\}$. The platoon dissolves at the descending crossing $\theta_d=\pi-\alpha_{\mathrm{off}}$ and re-forms $T_{\mathrm{form}}$ after the next ascending crossing of $v_{\mathrm{on}}$, at $\theta_r=2\pi+\alpha_{\mathrm{on}}+\omega T_{\mathrm{form}}$, provided the speed stays above $v_{\mathrm{on}}$ that long, $T_{\mathrm{form}}\le(\pi-2\alpha_{\mathrm{on}})/\omega$. Over one period $T=2\pi/\omega$ the uncoupled time and distance are
+\begin{equation}
+  T_{\mathrm{unc}}=\frac{\pi+\alpha_{\mathrm{on}}+\alpha_{\mathrm{off}}}{\omega}+T_{\mathrm{form}},\qquad
+  D_{\mathrm{unc}}=\frac{\bar v(\theta_r-\theta_d)+A_0(\cos\theta_d-\cos\theta_r)}{\omega},
+\end{equation}
+so that $u=1-D_{\mathrm{unc}}/(\bar vT)$. With $F_3(\theta)$ the antiderivative of $(\bar v+A_0\sin\theta)^3$,
+\begin{equation}
+  F_3(\theta)=\bar v^3\theta-3\bar v^2A_0\cos\theta+3\bar vA_0^2\!\left(\frac\theta2-\frac{\sin2\theta}4\right)+A_0^3\!\left(-\cos\theta+\frac{\cos^3\theta}3\right),
+\end{equation}
+the coupled integral of $v^3$ is $J_C=[2\pi(\bar v^3+\tfrac32\bar vA_0^2)-F_3(\theta_r)+F_3(\theta_d)]/\omega$, and effective uptime is $u_{\mathrm{eff}}=J_C/(v_{\mathrm{ref}}^2\bar vT)$. If the trough clears $v_{\mathrm{off}}$ the platoon never dissolves, and if the peak never reaches $v_{\mathrm{on}}$, or stays above it for less than $T_{\mathrm{form}}$, it never re-forms.
+
+These formulas show that partial damping does not help uniformly (Table~\ref{tab:partial}). Differentiating $T_{\mathrm{unc}}$ with respect to $A_0$, a smaller wave shortens the uncoupled spell when $\bar v$ lies above the midpoint $(v_{\mathrm{off}}+v_{\mathrm{on}})/2=42.5$~mph and lengthens it below. At the midpoint itself $\alpha_{\mathrm{on}}=-\alpha_{\mathrm{off}}$ and the uncoupled time does not depend on the wave at all. Below the midpoint, damping lowers the peaks the platoon needs in order to re-form. Even where damping raises $u$, it can lower $u_{\mathrm{eff}}$, because it also lowers the peak speeds at which the most valuable coupled miles are traveled. The one unambiguous gain is the jump to never dissolving when the trough clears $v_{\mathrm{off}}$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrrrrr}
+\toprule
+$\bar v$ (mph) & $A_0$ (m/s) & Regime & Time uptime & $u$ & $u_{\mathrm{eff}}$ \\
+\midrule
+42.5 & 4.0 & crossing & 0.448 & 0.508 & 0.282 \\
+42.5 & 2.5 & crossing & 0.448 & 0.481 & 0.240 \\
+45.9 & 4.0 & crossing & 0.577 & 0.630 & 0.383 \\
+45.9 & 3.2 & crossing & 0.620 & 0.658 & 0.377 \\
+45.9 & 2.5 & never dissolves & 1.000 & 1.000 & 0.509 \\
+\bottomrule
+\end{tabular}
+\caption{Steady periodic coupling for a 9.6-minute wave, $v_{\mathrm{off}}=40$~mph, $v_{\mathrm{on}}=45$~mph, $T_{\mathrm{form}}=30$~s. At the 42.5~mph midpoint, damping leaves time uptime unchanged and lowers $u_{\mathrm{eff}}$. At 45.9~mph it raises $u$ but slightly lowers $u_{\mathrm{eff}}$, until the platoon stops dissolving.}
+\label{tab:partial}
+\end{table}
+
+\subsection{Cut-ins between the trucks}
+\label{sec:platoon-cutins}
+
+Cut-ins between the trucks follow the model of Section~\ref{sec:controller-safety}, applied to the follower's margin $m_F=g_F-s_0-t_{\min}v_F$, and dissolve the platoon. At steady following $m_F=(h-t_{\min})v<0$: the platoon gap is shorter than a safe ACC gap, so the rate is below $\lambda_{\mathrm{ref}}$, about 0.75 per hour at 65~mph and 0.82 at 45~mph. That is about an order of magnitude below the cut-in rates into the lead truck's gap (Table~\ref{tab:absorber-results}). We allow cut-ins only while the platoon is engaged, since a cut-in into an ordinary following gap is part of the traffic already modeled. A cutter follows the lead truck by the car IDM and leaves after a random stay, with mean 60~s (assumed). With constant cut-in rate $\lambda$ and mean recovery time $\tau_r$ (the stay plus $T_{\mathrm{form}}$), the long-run coupled time fraction is the renewal result
+\begin{equation}
+  p_C=\frac{1}{1+\lambda\tau_r}.
+  \label{eq:renewal}
+\end{equation}
+
+\subsection{Energy and emissions}
+\label{sec:platoon-energy}
+
+For a vehicle of mass $m$ on a level road, the power at the wheels is
+\begin{equation}
+  P(t)=v\left[ma+mgC_{rr}+\tfrac12\rho_{\mathrm{air}}C_DA_f\,(1-\beta\chi)\,v^2\right],
+  \label{eq:road-load}
+\end{equation}
+where $\beta$ is the fractional drag reduction while coupled. A conventional engine supplies only positive wheel power, and braking dissipates energy that is not recovered. With a constant tank-to-wheel efficiency $\eta$, the fuel energy is $E_{\mathrm{fuel}}=\eta^{-1}\int\max(P,0)\,dt$, converted to gallons with the fuel's lower heating value and to CO$_2$ with the EPA factors of 10.21~kg per gallon of diesel and 8.78~kg per gallon of gasoline \citep{epa_hub2025}. Table~\ref{tab:energy-params} gives the parameters. They reproduce 7.0~mpg for a loaded truck and 36.6~mpg for a midsize car at a steady 65~mph.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Parameter & Truck & Car \\
+\midrule
+Mass $m$ (kg) & 30{,}000 & 1{,}600 \\
+Drag area $C_DA_f$ (m$^2$) & 6.0 & 0.70 \\
+Rolling resistance $C_{rr}$ & 0.006 & 0.010 \\
+Tank-to-wheel efficiency $\eta$ & 0.40 & 0.25 \\
+Fuel & diesel & gasoline \\
+\bottomrule
+\end{tabular}
+\caption{Energy parameters (assumed, typical values).}
+\label{tab:energy-params}
+\end{table}
+
+\textbf{Calibrating the drag reduction.} We choose $\beta$ so that full-time coupling at $v_{\mathrm{ref}}$ reproduces the team fuel saving $\delta_{\mathrm{ref}}$ of Section~\ref{sec:payback}. At steady speed only the aerodynamic part of Eq.~\eqref{eq:road-load} changes, so
+\begin{equation}
+  \beta=\delta_{\mathrm{ref}}\,\frac{P_{\mathrm{aero}}(v_{\mathrm{ref}})+P_{\mathrm{roll}}(v_{\mathrm{ref}})}{P_{\mathrm{aero}}(v_{\mathrm{ref}})}=0.083 ,
+\end{equation}
+a team-average drag reduction of 8.3\%. With this choice the avoided drag work of Eq.~\eqref{eq:avoided-drag-work} and the economic model of Section~\ref{sec:payback} agree by construction.
+
+\textbf{Smoothing alone.} Damping changes fuel use even without coupling. Over a full sinusoidal cycle $\langle v^3\rangle=\bar v^3+\tfrac32\bar vA_0^2$, and the kinetic energy at the start and end of the cycle is the same. Reducing the amplitude from $A$ to $rA$ at the same mean speed therefore lowers the aerodynamic power by $\tfrac32K\bar vA^2(1-r^2)$, with $K=\tfrac12\rho_{\mathrm{air}}C_DA_f$, a fraction
+\begin{equation}
+  S_{\mathrm{drag}}=\frac{\tfrac32A^2(1-r^2)}{\bar v^2+\tfrac32A^2}
+\end{equation}
+of the aerodynamic power, about 3\% at $\bar v=20$~m/s, $A=5.15$~m/s and $r=0.8$. The larger effect of smoothing is usually less braking: kinetic energy that a conventional truck dissipates in the brakes must be resupplied as positive wheel work.
+
+\textbf{Decomposition.} To separate the two effects, we evaluate the same traffic in four scenarios at fixed trajectories: a human-driven lead truck without and with coupling ($A$, $B$) and an absorbing lead truck without and with coupling ($C$, $D$). For any cost $Y$, such as fuel or CO$_2$,
+\begin{equation}
+  S_C=Y_A-Y_B,\quad S_S=Y_A-Y_C,\quad S_I=Y_B+Y_C-Y_A-Y_D,\quad S_T=Y_A-Y_D=S_C+S_S+S_I ,
+  \label{eq:factorial}
+\end{equation}
+the coupling, smoothing and interaction savings. The interaction can be negative. The comparison relevant to a fleet that already platoons is $Y_B-Y_D$, the saving from making its lead truck absorb. \TODO{If the affine fuel model is adopted, add the idle term here and report results under both.}
+
+\textbf{Validation.} The simulation reproduces the closed forms of this section. The simulated time uptime, distance uptime and effective uptime match Section~\ref{sec:platoon-partial} to within 0.005 over seven wave periods, the coupled fraction under constant cut-in rates matches Eq.~\eqref{eq:renewal} to within 0.03, and a lead truck braking at 6~m/s$^2$ to a stop causes no collision (Appendix~\ref{app:tests}).

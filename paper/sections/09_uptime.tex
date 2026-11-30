@@ -1,0 +1,95 @@
+% sections/09_uptime.tex -- Blocks F-G (Q2): uptime, fuel, and the traffic behind the platoon
+\section{Results: uptime, fuel and the traffic behind}
+\label{sec:uptime}
+
+We now put the full platoon on the I-24 traffic of Section~\ref{sec:wavex} and compare three lead trucks: the human-driven truck, the absorber of Section~\ref{sec:controller} at $\rho=0.8$ with integral gap control, active at all times, and the switched absorber of Section~\ref{sec:controller-law}, active only above 42.5~mph. Each experiment runs every configuration behind the same 200 virtual leaders with the same random seeds, so differences between lead trucks are paired comparisons. We average over seeds within each leader and report means with 95\% intervals across leaders. The uptime experiment uses 20 seeds per leader. The fuel experiment uses 3, and adds a string of 10 human-driven cars behind the platoon to measure what the traffic behind it experiences.
+
+\subsection{Uptime}
+\label{sec:results-uptime}
+
+Always-on absorption slightly \emph{lowers} the platoon's uptime (Table~\ref{tab:uptime}). Across all crossings, effective uptime falls from 0.282 behind a human-driven lead truck to 0.267 behind the absorber, a paired difference of $-0.015\pm0.003$, or about 5\%. The decline holds in every band of mean traffic speed (Figure~\ref{fig:uptime-band}) and for 75\% of leaders. It is not caused by cut-ins: in the 1{,}462 runs with no cut-in ahead of either lead truck, the difference is $-0.017$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Lead truck & Uptime $u$ & Effective uptime $u_{\mathrm{eff}}$ & Change in $u_{\mathrm{eff}}$ \\
+\midrule
+Human-driven & 0.326 & 0.282 & -- \\
+Absorber, always on & 0.304 & 0.267 & $-0.015\pm0.003$ \\
+Absorber, switched & 0.316 & 0.275 & $-0.007\pm0.002$ \\
+\bottomrule
+\end{tabular}
+\caption{Platoon uptime on congested I-24 crossings, 200 virtual leaders with 20 seeds each. Changes are paired differences from the human-driven lead truck with 95\% intervals across leaders. Computed by \texttt{scripts/s8\_uptime.py}.}
+\label{tab:uptime}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{s8_uptime_by_speed.png}
+  \caption{Effective uptime by the mean traffic speed of the crossing, behind the human-driven truck and the always-on and switched absorbers. Numbers along the bottom are the crossings in each band. No crossing averaged more than 50~mph.}
+  \label{fig:uptime-band}
+\end{figure}
+
+The mechanism is the one predicted in Section~\ref{sec:platoon-partial}. Most crossings (151 of 200) have a mean traffic speed below the 40~mph dissolve speed, and there damping lowers the speed peaks the platoon needs in order to re-form. Behind the absorber, the lead truck spends more time below 40~mph (67.4\% against 64.1\%) and the platoon re-forms less often (0.68 against 0.73 times per crossing). The absorber also begins to slow as soon as traffic does, while the human-driven truck holds 65~mph into the slowdown using the large gap it builds behind faster lane-1 traffic, and so dissolves the platoon later. Part of this second effect is specific to our lane-1 leaders (Section~\ref{sec:results-limits}).
+
+Differencing Eq.~\eqref{eq:effective-uptime-decomposition} gives $\Delta u_{\mathrm{eff}}=\kappa_b\Delta u+u_b\Delta\kappa+\Delta u\Delta\kappa$, which separates the two parts of the loss. The absorber's platoon couples for fewer miles, $\Delta u=-0.021$, which costs about $-0.018$ of effective uptime. Its coupled miles are traveled at slightly higher speeds, raising the speed factor from 0.865 to 0.878 and returning about $+0.004$. The interaction term is negligible.
+
+The switched absorber halves the loss, to $-0.007\pm0.002$, but does not remove it. The difference is negative in every speed band, including the bands above 42.5~mph where the switched absorber is active. With real, irregular waves, damping lowers uptime even where the sinusoidal analysis of Section~\ref{sec:platoon-partial} allows it to help: crossings mix free flow and congestion, and the local mean speed rarely stays above the midpoint for a whole wave.
+
+\subsection{Fuel}
+\label{sec:results-fuel}
+
+Absorption saves fuel for the absorbing platoon and for the traffic behind it, and the saving does not depend on staying coupled (Table~\ref{tab:fuel}). Under the conservative affine fuel model, the two trucks burn 5.1\% less fuel per mile on congested crossings, and the ten cars behind them 6.0\% less. Under the proportional model the savings are 6.0\% and 7.8\%. The trucks save fuel on 79\% of crossings and the cars on 97\%.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Proportional model} & \multicolumn{2}{c}{Affine model} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & Two trucks & Ten cars & Two trucks & Ten cars \\
+\midrule
+Human-driven (gal/100~mi) & 19.52 & 2.60 & 20.67 & 3.01 \\
+Absorber, always on & $-6.0\%\pm1.0\%$ & $-7.8\%\pm0.8\%$ & $-5.1\%\pm0.9\%$ & $-6.0\%\pm0.6\%$ \\
+Absorber, switched & $+1.5\%\pm0.4\%$ & $-1.6\%\pm0.2\%$ & $+1.3\%\pm0.3\%$ & $-1.3\%\pm0.2\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Fuel use on congested crossings with coupling, 200 virtual leaders with 3 seeds each. Truck figures are per truck-mile for the pair, car figures per car-mile. Changes are paired differences from the human-driven lead truck with 95\% intervals across leaders. Computed by \texttt{scripts/s9\_energy.py}.}
+\label{tab:fuel}
+\end{table}
+
+The decomposition of Eq.~\eqref{eq:factorial} shows where the trucks' saving comes from (Table~\ref{tab:factorial}). Smoothing saves about 1.1 gallons per 100 truck-miles, roughly six and a half times the saving from coupling itself. The interaction, which carries the uptime loss of Section~\ref{sec:results-uptime}, is about $-0.01$, one percent of the smoothing gain. For a fleet that already platoons, making its lead truck absorb saves 1.06 gallons per 100 truck-miles under the affine model ($Y_B-Y_D$).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Fuel model & Coupling $S_C$ & Smoothing $S_S$ & Interaction $S_I$ & Total $S_T$ & Absorbing, $Y_B-Y_D$ \\
+\midrule
+Proportional & 0.18 & 1.18 & $-0.01$ & 1.34 & 1.17 \\
+Affine & 0.16 & 1.07 & $-0.01$ & 1.22 & 1.06 \\
+\bottomrule
+\end{tabular}
+\caption{Decomposition of the two trucks' fuel savings, in gallons per 100 truck-miles on congested crossings, always-on absorber.}
+\label{tab:factorial}
+\end{table}
+
+The switched absorber fails on both counts. It burns more fuel than the human-driven truck and delivers almost none of the benefit to the traffic behind, because most waves occur in deep congestion, where it is inactive, and switching between modes adds transients of its own. We therefore carry the always-on absorber forward.
+
+\subsection{Private and public benefits}
+\label{sec:results-private-public}
+
+Per mile the platoon travels on congested roads, the always-on absorber saves its two trucks 0.022~gallons of diesel (0.22~kg CO$_2$) and the ten cars behind them 0.018~gallons of gasoline (0.16~kg CO$_2$), under the affine model. The car figure is a floor: the waves the absorber damps would otherwise travel further back than ten cars.
+
+The private comparison is decisive. If a share $s$ of a truck's 110{,}000 annual miles is driven in traffic like this, the absorber saves the fleet about $\$3{,}900\,s$ per truck per year at the fuel cost of Section~\ref{sec:payback} (\$197 at $s=0.05$, \$394 at $s=0.1$). The uptime it costs is worth at most $0.015\,\Phi\approx\$29$ per truck per year even if every mile were driven in such traffic, and a few dollars at realistic $s$. Absorption is therefore in each fleet's own interest, independently of platooning, and its benefit to the traffic behind comes with it. This is the private incentive on which the policy design of Section~\ref{sec:adoption} rests.
+
+\subsection{Hard braking}
+\label{sec:results-braking}
+
+The absorber nearly eliminates hard braking by the lead truck. We count separate episodes in which the truck decelerates more strongly than a threshold, over 200 leaders with 20 seeds each. At 3~m/s$^2$, about 0.3~g, the rate falls from 1.62 to 0.12 per 100~miles, a paired change of $-1.50\pm0.85$ ($-92\%$). At 4~m/s$^2$ it falls from 0.61 to 0.10, a change of $-0.51\pm0.13$ ($-83\%$). We do not report a 2~m/s$^2$ threshold, because the absorber's normal braking is capped at exactly that value. Fleet insurers price hard-braking events recorded by telematics, and some offer discounts of up to 20\% for safe driving \citep{truckinginfo_hdvi}, so fewer events would be a further private benefit, which we do not quantify.
+
+\subsection{Limitations}
+\label{sec:results-limits}
+
+Four limitations bear on these results. First, the virtual leaders come from lane~1, an HOV lane that runs faster than the truck lanes in free flow. The human-driven truck builds large gaps behind it and then brakes late into slowdowns, which inflates its fuel use and helps its uptime. The first effect flatters the absorber's fuel saving and the second the human-driven truck's uptime. The lane comparison of Section~? \TODO{Block J} bounds both. Second, all trajectories come from a single day, the strongest wave day in the sample. Third, the public benefit counts only ten cars, and the cut-in parameters are assumed. Fourth, both fuel models omit the extra fuel engines burn during hard acceleration, which falls mostly on the human-driven truck. The affine model is therefore likely to understate the saving from smoothing, which is why we take it as the headline.

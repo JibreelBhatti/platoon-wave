@@ -190,6 +190,7 @@ class TruckEnergy:
     air_density: float = 1.2          # kg/m^3  [ASSUMED]
     engine_efficiency: float = 0.40   # fuel energy -> wheel energy  [ASSUMED]
     diesel_mj_per_gal: float = 135.6  # lower heating value  [VERIFY greet]
+    idle_gal_per_h: float = 0.8       # [SRC doe_idle] heavy-duty truck idle fuel rate (affine fuel model)
     # A check target, not an input: full-time coupling should reproduce this.
     target_team_savings: tuple[float, float] = (0.037, 0.064)  # [SRC lammert2014]
 
@@ -220,6 +221,8 @@ class AbsorberRules:
     cutin_rate_safe: float = 1 / 3600  # [ASSUMED] cut-ins per second at the safe gap; range 0.5-4 per hour
     cutin_ell: float = 50.0            # [ASSUMED] m; risk x e per ell of excess gap; range 25-100
     rho_design: float = 0.8            # [DECIDE D] knee of the cut-in trade-off (s7, PI, cut-ins on)
+    v_switch_mph: float = 42.5     # [DECIDE D] absorb only above this local mean speed (midpoint of v_off, v_on; E3)
+    switch_band_mph: float = 2.0   # [ASSUMED] hysteresis band around v_switch
     integral: bool = True              # [DECIDE D] PI carried forward: same absorption, robust to biased v_bar
 
 

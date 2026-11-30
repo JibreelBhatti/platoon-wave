@@ -113,6 +113,8 @@ class AbsorberParams:
     swing_budget: float             # m kept above the safe gap so the swing never reaches it
     tau_v: float = 2.0              # speed-tracking time constant, s
     k_i: float = 0.0                # integral gain on the gap error, 1/s^2 (0 = proportional only)
+    v_switch: Optional[float] = None    # m/s; absorb only while vbar >= v_switch, else drive as the truck IDM
+    switch_band: float = 2 * MPH        # m/s; hysteresis: on above v_switch + band/2, off below v_switch - band/2
     vbar_window_s: float = 180.0    # trailing window for the mean-speed estimate, s
     vbar_round_mph: Optional[float] = None              # e.g. 10 to mimic posted VSL steps
     vbar_clip_mph: Optional[tuple[float, float]] = None  # e.g. (30, 70), the deployed VSL range
@@ -186,6 +188,7 @@ class AbsorberResult:
     v_lead: np.ndarray       # speed of the virtual leader (the traffic stream), m/s
     v_bar: np.ndarray        # mean-speed estimate used by the controller (nan for the IDM truck)
     fallback: np.ndarray     # True where the safety fallback set the acceleration
+    active: np.ndarray       # True where the absorber was absorbing (always True without v_switch)
     cutin_times: list[float]
 
 
@@ -230,13 +233,14 @@ def simulate_absorber(
     v = min(max(vl[0], 0.0), truck.v0)
     if absorber is not None:
         vbar0 = vbar_fn(t[0], xl[0]) if vbar_fn else est[0]
-        gap0 = g_eq(vbar0)
+        active = absorber.v_switch is None or vbar0 >= absorber.v_switch
     else:
-        gap0 = float(equilibrium_gap(min(v, 0.9 * truck.v0), truck))
+        active = False
+    gap0 = g_eq(vbar0) if active else float(equilibrium_gap(min(v, 0.9 * truck.v0), truck))
     x = xl[0] - lead_length - gap0
 
     q_int = 0.0                   # integral of the gap error, m*s
-    rec = {k: [] for k in ("t", "x", "v", "a", "gap", "v_ahead", "v_lead", "v_bar", "fallback")}
+    rec = {k: [] for k in ("t", "x", "v", "a", "gap", "v_ahead", "v_lead", "v_bar", "fallback", "active")}
     cut_times: list[float] = []
     L_c = CAR.length if cutins is None else cutins.cutter.length
 
@@ -261,9 +265,18 @@ def simulate_absorber(
         # truck acceleration
         if absorber is None:
             acc = float(idm_accel(v, gap, v - v_ahead, truck))
-            vbar, fb = np.nan, False
+            vbar, fb, active = np.nan, False, False
         else:
             vbar = vbar_fn(tk, x) if vbar_fn else float(est[k])
+            if absorber.v_switch is not None:
+                if active and vbar < absorber.v_switch - absorber.switch_band / 2:
+                    active = False
+                elif not active and vbar > absorber.v_switch + absorber.switch_band / 2:
+                    active = True
+        if absorber is not None and not active:
+            acc = float(idm_accel(v, gap, v - v_ahead, truck))      # drive as an ordinary truck; integral frozen
+            fb = False
+        elif absorber is not None:
             q = gap - g_eq(vbar)
             v_cmd = vbar + absorber.rho * (v_ahead - vbar) + absorber.k_g * q + absorber.k_i * q_int
             a_raw = (v_cmd - v) / absorber.tau_v
@@ -284,7 +297,7 @@ def simulate_absorber(
 
         if k % record_every == 0:
             for key, val in (("t", tk), ("x", x), ("v", v), ("a", acc), ("gap", gap), ("v_ahead", v_ahead),
-                             ("v_lead", vl[k]), ("v_bar", vbar), ("fallback", fb)):
+                             ("v_lead", vl[k]), ("v_bar", vbar), ("fallback", fb), ("active", active)):
                 rec[key].append(val)
 
         xs, vs = _step(np.array([x]), np.array([v]), np.array([acc]), dt)

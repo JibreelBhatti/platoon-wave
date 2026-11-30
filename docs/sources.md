@@ -266,3 +266,10 @@ Zhang, Zhang, Quinones-Grueiro, Barbour, Biswas, Work (2025), I-24 VSL operation
 - 67 VSL controllers, both directions, 9 Mar 2024 - 9 Sep 2025, ~30 s updates; posted limits 30-70 mph in 10 mph steps.
 - Gotcha: write_time carries a spurious -05:51 offset (LMT); use wall-clock time, never convert to UTC.
 - Used for: Section 7 VSL finding; Block J comparison of posted vs detector speeds.
+
+## doe_idle
+U.S. DOE, AFDC heavy-duty idling fact sheets (2012-2015) and VTO "Fuel Consumption at Idle" (Argonne worksheet).
+https://afdc.energy.gov/files/u/publication/hdv_idling_2015.pdf ; https://www.energy.gov/node/1017831
+- Heavy-duty truck idling: about 0.8 gal/h.
+- Compact 2.0 L sedans: 0.16-0.17 gal/h at idle; a 4.6 L large sedan about twice that.
+- Used for: ENERGY.idle_gal_per_h = 0.8 (truck); 0.2 gal/h for the midsize car (between the compact and large-sedan values).

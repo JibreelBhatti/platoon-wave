@@ -63,26 +63,7 @@ Linear theory predicts only whether waves start to grow. Their eventual size is 
 
 \subsection{Results for cars and trucks}
 
-Tables~\ref{tab:stability1} and~\ref{tab:stability2} evaluate the margin across speeds for the car and truck parameters.
-
-\begin{table}[H]
-\centering
-\begin{tabular}{rrrrrr}
-\toprule
-$v_e$ (m/s) & $v_e$ (mph) & $m$ (s$^{-2}$) & $\max_\omega |G|$ & shortest growing period (s) & gain over 22 vehicles \\
-\midrule
-5.0  & 11.2 & $-0.0413$ & 1.035 & 22 & 2.14 \\
-10.0 & 22.4 & $-0.0238$ & 1.032 & 29 & 1.99 \\
-15.0 & 33.6 & $-0.0139$ & 1.022 & 38 & 1.63 \\
-20.0 & 44.7 & $-0.0051$ & 1.008 & 62 & 1.18 \\
-25.0 & 55.9 & $+0.0033$ & 1.000 & -- & 1.00 \\
-\bottomrule
-\end{tabular}
-\caption{Linear string stability of the car IDM. The shortest growing period is $2\pi/\omega_c$. The gain over 22 vehicles is $(\max_\omega|G|)^{22}$, the linear amplification of the worst-case frequency.}
-\label{tab:stability1}
-\end{table}
-
-The car IDM is string-unstable below a critical speed of $22.95$~m/s ($51.3$~mph) and stable above it. In other words, the model predicts that congested traffic amplifies slowdowns while free-flowing highway traffic damps them. Within the unstable range, each vehicle amplifies the worst-case frequency by up to 3.5\%. That compounds quickly: across 22 vehicles, a linear wave at 5~m/s roughly doubles in amplitude. For the ring-road setting above ($v_e=3.01$~m/s, $m=-0.0554$~s$^{-2}$), linear theory predicts that a single brief brake tap grows into a wave. Section~\ref{sec:ring} tests this prediction by simulation.
+Table~\ref{tab:stability} evaluates the margin across speeds for the car and truck parameters.
 
 \begin{table}[H]
 \centering
@@ -107,8 +88,10 @@ $v_e$ (m/s) & $v_e$ (mph) & $m$ (s$^{-2}$) & $\max_\omega |G|$ & shortest growin
 \bottomrule
 \end{tabular}
 \caption{Linear string stability of the car and truck IDM (parameters in Table~\ref{tab:idm-params}). The shortest growing period is $2\pi/\omega_c$. The gain over 22 vehicles is $(\max_\omega|G|)^{22}$, the linear amplification of the worst-case frequency along a string of 22 identical vehicles. For trucks this is a hypothetical all-truck string. Computed by \texttt{scripts/s1b\_stability\_table.py}, which reproduces the car rows independently of \texttt{stability.py}.}
-\label{tab:stability2}
+\label{tab:stability}
 \end{table}
+
+The car IDM is string-unstable below a critical speed of $22.95$~m/s ($51.3$~mph) and stable above it. In other words, the model predicts that congested traffic amplifies slowdowns while free-flowing highway traffic damps them. Within the unstable range, each vehicle amplifies the worst-case frequency by up to 3.5\%. That compounds quickly: across 22 vehicles, a linear wave at 5~m/s roughly doubles in amplitude. For the ring-road setting above ($v_e=3.01$~m/s, $m=-0.0554$~s$^{-2}$), linear theory predicts that a single brief brake tap grows into a wave. Section~\ref{sec:ring} tests this prediction by simulation.
 
 Trucks are string-stable over a wider range of speeds than cars. Their critical speed is $20.88$~m/s ($46.7$~mph), against $22.95$~m/s ($51.3$~mph) for cars. Between these two speeds, a string of human-driven trucks damps disturbances that a string of cars amplifies.
 

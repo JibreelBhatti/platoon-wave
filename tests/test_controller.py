@@ -1,4 +1,6 @@
 """Tests for controller.py: closed forms against brute force, simulation against closed forms."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -165,3 +167,27 @@ def test_pi_sine_response_matches_transfer_function():
     amp_g = (r.gap[late].max() - r.gap[late].min()) / 2
     assert amp_v / 2.0 == pytest.approx(abs(transfer(W, 0.6, p.k_g, p.k_i)), rel=0.03)
     assert amp_g == pytest.approx(float(gap_swing(2.0, W, 0.6, p.k_g, p.k_i)), rel=0.03)
+
+
+# ---------------------------------------------------------------- switched absorption
+def test_switched_absorber_drives_as_idm_below_switch_and_absorbs_above():
+    t, x = sine_leader(v0=15.0, amp=2.0, t_end=3000.0)
+    sw = replace(pi_params(0.6), v_switch=19.0)                         # vbar 15 < 19: never absorbs
+    r_sw = simulate_absorber(t, x, TRUCK, sw, dt=0.2, record_every=5, vbar_fn=lambda tk, xk: 15.0)
+    r_idm = simulate_absorber(t, x, TRUCK, None, dt=0.2, record_every=5)
+    assert not r_sw.active.any()
+    assert np.allclose(r_sw.v, r_idm.v, atol=1e-9)
+    on = replace(pi_params(0.6), v_switch=10.0)                         # vbar 15 > 10: always absorbs
+    r_on = simulate_absorber(t, x, TRUCK, on, dt=0.2, record_every=5, vbar_fn=lambda tk, xk: 15.0)
+    assert r_on.active.all()
+
+
+def test_switch_hysteresis_prevents_flicker():
+    t = np.arange(0.0, 2000.5, 0.5)
+    x = 20.0 * t
+    def vb(tk, xk):
+        return 19.0 + 0.3 * np.sin(tk / 20.0)                          # wobbles inside the band
+
+    p = replace(pi_params(0.8), v_switch=19.0, switch_band=1.0)
+    r = simulate_absorber(t, x, TRUCK, p, dt=0.2, record_every=1, vbar_fn=vb)
+    assert np.sum(np.diff(r.active.astype(int)) != 0) <= 1

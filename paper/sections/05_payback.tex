@@ -64,6 +64,13 @@ Multiplying by $u$ cancels the coupled-distance integral and gives
 \end{equation}
 Here $u$ measures the quantity of coupled mileage and $\kappa$ its speed-dependent aerodynamic value. If no mileage is coupled we set $u_{\mathrm{eff}}=0$. The decomposition separates the effect of staying coupled longer from the effect of changing the speeds at which coupled miles are traveled.
 
+Effective uptime is also the physically natural measure of coupling. Aerodynamic drag on a truck is $F=Kv^2$ with $K=\tfrac12\rho_{\mathrm{air}}C_dA_f$, and coupling reduces it by a fraction $\beta$. The aerodynamic work avoided over a trip of length $D=\int_0^{T_{\mathrm{obs}}}v\,dt$ is therefore
+\begin{equation}
+  E_C=K\beta\int_0^{T_{\mathrm{obs}}}\chi(t)\,v(t)^3\,dt=K\beta\,v_{\mathrm{ref}}^2\,D\,u_{\mathrm{eff}},
+  \label{eq:avoided-drag-work}
+\end{equation}
+by Eq.~\eqref{eq:effective-uptime}. At constant engine and drivetrain efficiency, fuel saved is proportional to $E_C$, so $u_{\mathrm{eff}}$ is exactly the quantity on which fuel savings depend, and the weight $(v/v_{\mathrm{ref}})^2$ of Eq.~\eqref{eq:speed-dependent-saving} follows from the $v^2$ dependence of drag. Two approximations remain. Avoided drag work becomes avoided fuel only while the engine supplies positive power, not while the truck coasts or brakes. And the drag reduction $\beta$ varies with gap and speed \citep{lammert2014}, so a constant $\beta$ is the approximation behind a single $\delta_{\mathrm{ref}}$.
+
 \subsection{Annual savings, recurring costs and simple payback}
 
 Weighting each coupled increment of distance by $\psi(v)$ and dividing by total distance gives an average saving per mile of $\delta_{\mathrm{ref}}f_{\mathrm{ref}}u_{\mathrm{eff}}$. Assuming the observed speed and coupling distributions represent a year of operation, multiplying by the annual mileage $M$ gives the annual fuel saving
