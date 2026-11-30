@@ -163,6 +163,11 @@ class Economics:
     # scales with uptime. economics.delta_net() subtracts it from delta_ref.
     # [DECIDE B] whether the base case nets it out. NACFE's calculator does.
     coupled_mile_cost: float = 0.0075       # $/coupled mi  [SRC nacfe2016 p.59]
+    # Smoothing (Block F): the absorber's own fuel saving on congested miles, independent of uptime.
+    congested_share: float = 0.10           # [s] share of annual miles in congested stop-and-go  [ASSUMED, constructed:
+                                            #     one 28-mi SMART-corridor peak pass/day ~ 0.06, two ~ 0.13; range 0.05-0.25]
+    smoothing_gal_per_mi: float = 0.0085    # [g_s] gal saved per congested mile, lead truck, affine model  [SIM s9]
+    fuel_economy_mpg: float = 7.0           # [mpg_ref] energy model at v_ref; diesel price p = f_ref * mpg_ref ($3.37/gal)  [SIM energy]
 
 
 ECON = Economics()
@@ -173,6 +178,8 @@ ECON_RANGES = MappingProxyType({
     "savings_coupled": (0.037, 0.07),           # [SRC lammert2014, nacfe2016 p.39]
     # 1,050 = platooning-specific; 2,800 adds collision avoidance ($1,500) and
     # adaptive cruise control ($250) for fleets that lack them.
+    "congested_share": (0.05, 0.25),            # [ASSUMED] see Economics.congested_share
+    "smoothing_gal_per_mi": (0.0085, 0.0117),   # [SIM s9] lead truck affine .. pair proportional
     "equipment_cost": (1_050, 2_800),           # [SRC nacfe2016 p.59]
     "payback_required_yr": (0.8, 1.5),          # 0.8 = owner-operator mean (10 mo), 1.5 = fleet mean (18 mo)  [SRC sujan2022]
     "fuel_cost_per_mi": (0.482, 0.482 * 1.6),   # high: diesel up ~60% since 2025  [SRC fleetowner2026]

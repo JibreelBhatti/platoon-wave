@@ -155,7 +155,7 @@ with $P_{\mathrm{crit}}=n$ at $i=0$. The ordering depends only on the fleet's re
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{s6_payback_map.png}
-  \caption{Simple payback period as a function of equipment cost per truck $K$ and effective uptime $u_{\mathrm{eff}}$, at the base values of Table~\ref{tab:economic-params}. Shading bands the payback period. The dark blue curve marks the base fleet requirement of 1.5 years ($u_{\mathrm{eff,pay}}^*$) and the orange curve the critical period $P_{\mathrm{crit}}=4.1$ years ($u_{\mathrm{eff}}^*$). Above the orange curve the investment loses money over its life. In the gray region, savings never exceed recurring costs. Computed by \texttt{scripts/s6\_payback.py}.}
+  \caption{Simple payback period as a function of equipment cost per truck $K$ and effective uptime $u_{\mathrm{eff}}$, at the base values of Table~\ref{tab:economic-params}. Shading bands the payback period. The dark blue curve marks the base fleet requirement of 1.5 years ($u_{\mathrm{eff,pay}}^*$) and the orange curve the critical period $P_{\mathrm{crit}}=4.1$ years ($u_{\mathrm{eff}}^*$). Below the orange curve the investment loses money over its life. In the gray region, savings never exceed recurring costs. Computed by \texttt{scripts/s6\_payback.py}.}
   \label{fig:payback-map}
 \end{figure}
 
@@ -167,14 +167,32 @@ in which platooning has nonnegative NPV but fails the fleet's payback rule. We c
 \begin{equation}
   \Delta u_{\mathrm{eff}}^*=\frac{K}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}\left[\frac{1}{P_{\mathrm{req}}}-\mathrm{CRF}(i,n)\right] \label{eq:payback-gap}
 \end{equation}
-is the extra utilization that fleets demand beyond break-even. It is the region where a technology that pays over its lifetime still does not get bought, and so the region that a wave-absorbing lead truck would have to carry platoons across. Appendix~\ref{app:payback} tabulates the operating regions on either side of it.
+is the extra utilization that fleets demand beyond break-even. It is the region where a technology that pays over its lifetime still does not get bought. We first expected a wave-absorbing lead truck to carry platoons across it by raising their uptime. Section~\ref{sec:uptime} finds instead that absorption lowers the band itself, through a fuel saving that does not depend on coupling (Section~\ref{sec:payback-smoothing}). Appendix~\ref{app:payback} tabulates the operating regions on either side of the band.
 
+\subsection{Savings from smoothing}
+\label{sec:payback-smoothing}
+
+Sections~\ref{sec:controller}--\ref{sec:uptime} show that an absorbing truck saves fuel whether or not it is coupled, because it brakes and re-accelerates less. On the share $s$ of its annual mileage driven in congested traffic, a truck that saves $g_s$ gallons per mile at diesel price $p$ saves
+\begin{equation}
+  S_{\mathrm{sm}}=s\,M\,g_s\,p
+  \label{eq:smoothing-savings}
+\end{equation}
+per year. This saving does not depend on uptime, so it enters the net savings of Eq.~\eqref{eq:net-savings} as a negative recurring cost, $N=\Phi u_{\mathrm{eff}}-(R-S_{\mathrm{sm}})$, and lowers every threshold by $S_{\mathrm{sm}}/\Phi$, down to zero. We take $g_s=0.0085$~gallons per mile, the lead truck's own saving under the conservative affine fuel model (Section~\ref{sec:results-private-public}). A fleet that owns both trucks of the platoon would instead count the pair's average of 0.0106 gallons per mile, about a quarter more. We take $p=f_{\mathrm{ref}}\times7.0~\mathrm{mpg}=\$3.37$ per gallon, consistent with the fuel cost per mile used throughout. No source reports the share of a truck's mileage driven in stop-and-go traffic, so we construct $s$ for the fleets our design targets: a truck covering about 440 miles per working day that crosses the 28-mile I-24 SMART corridor \citep{tdot_smart} once a day at peak has $s\approx6\%$, and one that crosses twice has $s\approx13\%$. We take $s=10\%$ as the base case and vary it from 5\% to 25\%. We assume the absorber runs on the platooning equipment, so it adds nothing to $K$.
+
+With these values, smoothing saves \$315 per truck per year, more than the \$300 of recurring costs, so recurring costs are covered without any coupling ($u^*_{\mathrm{eff,op}}=0$). Lifetime break-even falls from $u_{\mathrm{eff}}^*=0.28$ to 0.12, and the 1.5-year payback requirement from $u_{\mathrm{eff,pay}}^*=0.51$ to 0.35 (Figure~\ref{fig:payback-smoothing}). At $s=5\%$ the payback threshold is 0.43, and at $s=25\%$ it is 0.11. At $s=25\%$, or with diesel 60\% dearer, lifetime break-even falls to zero: on a heavily congested corridor the absorber repays the equipment by itself, and coupling is a bonus. Smoothing therefore does more than add to platooning's case: on congested corridors it carries much of it.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{s6_payback_map_smoothing.png}
+  \caption{Simple payback period as in Figure~\ref{fig:payback-map}, with the absorber's smoothing saving included ($s=10\%$ of miles congested). Solid curves are the 1.5-year requirement (dark blue) and lifetime break-even (orange) with smoothing. Dashed curves repeat them without smoothing, from Figure~\ref{fig:payback-map}. Smoothing covers recurring costs at every uptime, so the gray region disappears. Computed by \texttt{scripts/s6\_payback.py --smoothing}.}
+  \label{fig:payback-smoothing}
+\end{figure}
 \subsection{Operational feasibility}
 
 If both financial requirements must hold, the required effective uptime is
 \begin{equation}
   u_{\mathrm{eff,req}}^*=\max\left(u_{\mathrm{eff}}^*,u_{\mathrm{eff,pay}}^*\right)=\frac{R+K\max\left(\mathrm{CRF}(i,n),\,1/P_{\mathrm{req}}\right)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:combined-expanded}
 \end{equation}
-and the feasibility condition is $u\kappa\geq u_{\mathrm{eff,req}}^*$. Since $u\leq1$, this cannot be met at a given speed factor when $u_{\mathrm{eff,req}}^*/\kappa>1$. More generally, the maximum jointly achievable effective uptime must reach the threshold, and uptime and speed must be considered together because the conditions that maximize coupled mileage need not maximize coupled speed. Continuous coupling is therefore not necessarily enough: if trucks travel too slowly, their aerodynamic savings may not justify the investment even at 100\% uptime. Appendix~\ref{app:payback} derives the lowest constant speed at which payback is possible.
+and the feasibility condition is $u\kappa\geq u_{\mathrm{eff,req}}^*$. Since $u\leq1$, this cannot be met at a given speed factor when $u_{\mathrm{eff,req}}^*/\kappa>1$. When the smoothing saving is counted, $R$ is replaced by $R-S_{\mathrm{sm}}$ here and in Appendix~\ref{app:payback}. More generally, the maximum jointly achievable effective uptime must reach the threshold, and uptime and speed must be considered together because the conditions that maximize coupled mileage need not maximize coupled speed. Continuous coupling is therefore not necessarily enough: if trucks travel too slowly, their aerodynamic savings may not justify the investment even at 100\% uptime. Appendix~\ref{app:payback} derives the lowest constant speed at which payback is possible.
 
-\paragraph{What the simulator must supply.} The analytical model sets the financial targets, and the simulator determines whether traffic allows them to be met. For each simulated truck it must supply the physical uptime $u$ and the speed factor $\kappa$, from which Eq.~\eqref{eq:effective-uptime-decomposition} gives $u_{\mathrm{eff}}$. The remaining question is whether wave-absorbing lead trucks can raise $u_{\mathrm{eff}}$ enough to cross the payback band. If so, wave absorption gives adopting fleets a private financial benefit and other fleets a positive spillover, which is the mechanism behind the adoption feedback loop of Section~\ref{sec:intro}.
+\paragraph{What the simulator must supply.} The analytical model sets the financial targets, and the simulator determines whether traffic allows them to be met. For each simulated truck it must supply the physical uptime $u$ and the speed factor $\kappa$, from which Eq.~\eqref{eq:effective-uptime-decomposition} gives $u_{\mathrm{eff}}$, and the fuel saved per congested mile, $g_s$. A wave-absorbing lead truck could carry a fleet across the payback band in two ways: by raising $u_{\mathrm{eff}}$, or by lowering the thresholds through $S_{\mathrm{sm}}$. Section~\ref{sec:uptime} finds that it works through the second. Either way, absorption gives the adopting fleet a private benefit and the traffic behind it a positive spillover, which is the basis of the adoption feedback loop of Section~\ref{sec:intro}.

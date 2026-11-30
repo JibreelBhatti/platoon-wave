@@ -199,3 +199,51 @@ def test_thresholds_bundle_is_consistent():
     assert t.payback_stricter == (t.u_pay > t.u_breakeven)
     assert t.k_ann == pytest.approx(1_050 * ec.crf(0.07, 5))
     assert t.feasible_at_kappa_1 == (t.u_required <= 1.0)
+
+
+
+# ---------------------------------------------------------------- smoothing savings (Block F)
+def test_smoothing_savings_formula_and_validation():
+    assert ec.smoothing_savings(0.1, 110_000, 0.0085, 3.37) == pytest.approx(0.1 * 110_000 * 0.0085 * 3.37)
+    with pytest.raises(ValueError):
+        ec.smoothing_savings(1.5, 110_000, 0.0085, 3.37)
+
+
+def test_smoothing_off_reproduces_original_thresholds():
+    a = ec.thresholds_from_config()
+    b = ec.thresholds_from_config(include_smoothing=False)
+    assert a == b
+    assert a.u_breakeven == pytest.approx(0.2839, abs=1e-3)
+
+
+def test_smoothing_lowers_every_threshold_by_s_over_phi():
+    from platoonwave import config
+    e = config.ECON
+    s_sm = ec.smoothing_savings(e.congested_share, e.annual_miles, e.smoothing_gal_per_mi,
+                                e.fuel_cost_per_mi * e.fuel_economy_mpg)
+    a = ec.thresholds_from_config()
+    b = ec.thresholds_from_config(include_smoothing=True)
+    assert b.r == pytest.approx(a.r - s_sm)
+    assert b.u_pay == pytest.approx(max(0.0, a.u_pay - s_sm / a.phi))
+    assert b.u_breakeven == pytest.approx(max(0.0, a.u_breakeven - s_sm / a.phi))
+    assert b.u_operating == pytest.approx(max(0.0, a.u_operating - s_sm / a.phi))
+
+
+def test_large_smoothing_saving_clips_thresholds_at_zero():
+    from dataclasses import replace
+    from platoonwave import config
+    t = ec.thresholds_from_config(replace(config.ECON, congested_share=1.0), include_smoothing=True)
+    assert t.u_operating == 0.0 and t.u_breakeven == 0.0
+
+
+
+def test_smoothing_saving_scales_with_fuel_price():
+    from dataclasses import replace
+    from platoonwave import config
+    base = ec.thresholds_from_config(include_smoothing=True)
+    dear = ec.thresholds_from_config(replace(config.ECON, fuel_cost_per_mi=2 * config.ECON.fuel_cost_per_mi),
+                                     include_smoothing=True)
+    plain = ec.thresholds_from_config()
+    s_base = plain.r - base.r
+    assert ec.thresholds_from_config(replace(config.ECON, fuel_cost_per_mi=2 * config.ECON.fuel_cost_per_mi)).r - dear.r \
+        == pytest.approx(2 * s_base)

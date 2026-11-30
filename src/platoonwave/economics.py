@@ -65,6 +65,17 @@ def annual_savings(u_eff: float, phi: float) -> float:
     return phi * u_eff
 
 
+def smoothing_savings(share: float, annual_miles: float, gal_per_mi: float, price_per_gal: float) -> float:
+    """S_sm = s * M * g_s * p: annual fuel saving from driving smoothly on congested miles, in $/yr.
+
+    It does not depend on uptime, so it enters every threshold as a negative recurring cost:
+    N = Phi * u_eff + S_sm - R = Phi * u_eff - (R - S_sm).
+    """
+    if not 0 <= share <= 1 or annual_miles < 0 or gal_per_mi < 0 or price_per_gal < 0:
+        raise ValueError("need 0 <= share <= 1 and non-negative miles, gal_per_mi, price")
+    return share * annual_miles * gal_per_mi * price_per_gal
+
+
 def net_savings(u_eff: float, phi: float, r: float) -> float:
     """N = Phi * u_eff - R (Eq. net-savings)."""
     return phi * u_eff - r
@@ -204,11 +215,14 @@ def thresholds(k: float, p_req: float, i: float, n: float, phi: float, r: float)
     )
 
 
-def thresholds_from_config(econ=None, *, net_of_coupled_mile_cost: bool = True) -> Thresholds:
+def thresholds_from_config(econ=None, *, net_of_coupled_mile_cost: bool = True,
+                           include_smoothing: bool = False) -> Thresholds:
     """Thresholds for a config.Economics instance (defaults to config.ECON).
 
     ``net_of_coupled_mile_cost`` subtracts the per-coupled-mile driver
     incentive from delta_ref. It is the open [DECIDE B] choice in config.py.
+    ``include_smoothing`` adds the absorber's fuel saving on congested miles (Block F).
+    It is subtracted from R, so Thresholds.r is then the net recurring cost R - S_sm.
     """
     from platoonwave import config  # imported here so this module stays dependency-free
 
@@ -219,6 +233,9 @@ def thresholds_from_config(econ=None, *, net_of_coupled_mile_cost: bool = True) 
     phi = reference_savings(delta, e.fuel_cost_per_mi, e.annual_miles)
     r = recurring_cost(e.annual_miles, e.operating_cost_per_mi, e.coordination_cost_per_yr,
                        e.lead_penalty_per_yr, e.hassle_cost_per_yr)
+    if include_smoothing:
+        price = e.fuel_cost_per_mi * e.fuel_economy_mpg      # $/gal consistent with f_ref
+        r -= smoothing_savings(e.congested_share, e.annual_miles, e.smoothing_gal_per_mi, price)
     return thresholds(e.equipment_cost, e.payback_required_yr, e.discount_rate,
                       e.equipment_life_yr, phi, r)
 

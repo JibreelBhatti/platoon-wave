@@ -58,9 +58,12 @@ INK, INK_2 = "#191919", "#666666"
 # ---------------------------------------------------------------------------
 # 1. Inputs for one case
 # ---------------------------------------------------------------------------
+SMOOTHING = False   # set from the command line; when True, R is the net recurring cost R - S_sm
+
+
 def case_inputs(econ: config.Economics, net: bool) -> tuple[float, float, float]:
     """Phi, R and P_crit for one parameter set (the K-independent parts)."""
-    t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net)
+    t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING)
     return t.phi, t.r, t.p_crit
 
 
@@ -125,8 +128,12 @@ def colorbar(fig, cf, axes, p_crit):
     return cb
 
 
-def key_lines(ax, p_req, p_crit):
-    """Legend for the two heavy lines and the grey region."""
+def key_lines(ax, p_req, p_crit, show_never=True, anchor=(0.5, -0.16), ghost=False):
+    """Legend for the two heavy lines and, when it exists, the grey region.
+
+    anchor places the legend's top centre in ax's axes coordinates.
+    ghost adds an entry for the dashed without-smoothing lines (Figure C).
+    """
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     handles = [
@@ -135,10 +142,46 @@ def key_lines(ax, p_req, p_crit):
         Line2D([], [], color=ORANGE, lw=2.2,
                label=f"payback = {p_crit:.1f} yr: lifetime break-even (NPV = 0), u*"),
         Patch(facecolor=RAMP[-1], label=f"pays back after {p_crit:.1f} yr: loses money over its life"),
-        Patch(facecolor=NEVER, label="savings never exceed running costs"),
     ]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2,
+    if show_never:                                   # grey exists only when R (net) > 0
+        handles.append(Patch(facecolor=NEVER, label="savings never exceed running costs"))
+    if ghost:
+        handles.append(Line2D([], [], color=INK_2, lw=1.2, ls="--",
+                              label="dashed: the same two lines without smoothing"))
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=anchor, ncol=2,
               fontsize=7.5, frameon=False)  # below the plot, so no contour is hidden
+
+
+def ghost_lines(ax, k, u, phi, r, p_req, p_crit) -> None:
+    """Dashed copies of the two threshold lines for another parameter set (e.g. without smoothing)."""
+    p = payback_surface(k, u, phi, r)
+    for lv, col in ((p_req, BLUE_LINE), (p_crit, ORANGE)):
+        ax.contour(k, u, p, levels=[lv], colors=col, linewidths=1.2, linestyles="--")
+
+
+def compare_figure(base, k, u, net) -> None:
+    """Figure C: the base-case map without and with the smoothing saving, side by side.
+
+    The right panel repeats the left panel's two threshold lines dashed, so the
+    downward shift caused by smoothing is visible without comparing across panels.
+    """
+    t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False)
+    t1 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=True)
+    p_req = base.payback_required_yr
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
+    draw_map(axes[0], k, u, t0.phi, t0.r, t0.p_crit, p_req, title="Coupling savings only",
+             ticks=[k[0], 2000, k[-1]])
+    cf = draw_map(axes[1], k, u, t1.phi, t1.r, t1.p_crit, p_req,
+                  title=f"Plus smoothing ({base.congested_share:.0%} of miles congested)",
+                  ticks=[k[0], 2000, k[-1]])
+    ghost_lines(axes[1], k, u, t0.phi, t0.r, p_req, t0.p_crit)   # the left panel's lines, dashed
+    axes[0].set_ylabel("Effective uptime, u_eff = u·κ", color=INK)
+    for ax in axes:
+        ax.set_xlabel("Equipment cost per truck, K", color=INK)
+    colorbar(fig, cf, list(axes), t1.p_crit)
+    key_lines(axes[0], p_req, t1.p_crit, show_never=t0.r > 0, anchor=(1.03, -0.17), ghost=True)
+    fig.savefig(config.FIGURES / "s6_payback_compare.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
@@ -162,22 +205,23 @@ def threshold_table(cases: dict[str, config.Economics], k_values, net) -> pd.Dat
 def summary_table(cases, net) -> pd.DataFrame:
     rows = []
     for name, econ in cases.items():
-        t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net)
+        t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING)
         rows.append({"case": name, "equipment_cost": econ.equipment_cost, **t.__dict__})
     return pd.DataFrame(rows)
 
 
 def write_macros(summary: pd.DataFrame, path) -> None:
     b = summary[summary.case == "base"].iloc[0]
+    tag = "S" if SMOOTHING else ""          # \PayUpayS etc. for the smoothing version
     lines = [
         "% Written by scripts/s6_payback.py. Do not edit by hand.",
-        rf"\newcommand{{\PayPhi}}{{{b.phi:,.0f}}}",
-        rf"\newcommand{{\PayR}}{{{b.r:,.0f}}}",
-        rf"\newcommand{{\PayKann}}{{{b.k_ann:,.0f}}}",
-        rf"\newcommand{{\PayPcrit}}{{{b.p_crit:.2f}}}",
-        rf"\newcommand{{\PayUop}}{{{b.u_operating:.2f}}}",
-        rf"\newcommand{{\PayUbe}}{{{b.u_breakeven:.2f}}}",
-        rf"\newcommand{{\PayUpay}}{{{b.u_pay:.2f}}}",
+        rf"\newcommand{{\PayPhi{tag}}}{{{b.phi:,.0f}}}",
+        rf"\newcommand{{\PayR{tag}}}{{{b.r:,.0f}}}",
+        rf"\newcommand{{\PayKann{tag}}}{{{b.k_ann:,.0f}}}",
+        rf"\newcommand{{\PayPcrit{tag}}}{{{b.p_crit:.2f}}}",
+        rf"\newcommand{{\PayUop{tag}}}{{{b.u_operating:.2f}}}",
+        rf"\newcommand{{\PayUbe{tag}}}{{{b.u_breakeven:.2f}}}",
+        rf"\newcommand{{\PayUpay{tag}}}{{{b.u_pay:.2f}}}",
     ]
     path.write_text("\n".join(lines) + "\n")
 
@@ -189,8 +233,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Payback maps and threshold tables (Block B, Q1).")
     ap.add_argument("--gross", action="store_true",
                     help="do not net the per-coupled-mile driver incentive out of delta_ref")
+    ap.add_argument("--smoothing", action="store_true",
+                    help="include the absorber's fuel saving on congested miles (Block F); outputs end in _smoothing")
     args = ap.parse_args()
     net = not args.gross
+    global SMOOTHING
+    SMOOTHING = args.smoothing
+    sfx = "_smoothing" if SMOOTHING else ""
     config.FIGURES.mkdir(parents=True, exist_ok=True)
     config.TABLES.mkdir(parents=True, exist_ok=True)
 
@@ -205,15 +254,20 @@ def main() -> None:
     phi, r, p_crit = case_inputs(base, net)
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     cf = draw_map(ax, k, u, phi, r, p_crit, base.payback_required_yr)
-    key_lines(ax, base.payback_required_yr, p_crit)
+    if SMOOTHING:                                    # dashed: the same two lines without smoothing
+        t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False)
+        ghost_lines(ax, k, u, t0.phi, t0.r, base.payback_required_yr, t0.p_crit)
+    key_lines(ax, base.payback_required_yr, p_crit, show_never=r > 0, ghost=SMOOTHING)
     colorbar(fig, cf, ax, p_crit)
     ax.set_xlabel("Equipment cost per truck, K", color=INK)
     ax.set_ylabel("Effective uptime, u_eff = u·κ", color=INK)
-    ax.set_title("Years to pay back platooning equipment\n"
+    head = ("Years to pay back platooning equipment, with the absorber's smoothing saving\n" if SMOOTHING
+            else "Years to pay back platooning equipment\n")
+    ax.set_title(head +
                  f"(δ_ref = {base.savings_coupled:.2%}, {incentive}, "
                  f"{base.annual_miles:,.0f} mi/yr). A fleet buys above its payback line.",
                  fontsize=9.5, color=INK)
-    fig.savefig(config.FIGURES / "s6_payback_map.png", dpi=200, bbox_inches="tight")
+    fig.savefig(config.FIGURES / f"s6_payback_map{sfx}.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
     # Figure B: the same map at three savings rates, one shared color scale.
@@ -228,10 +282,15 @@ def main() -> None:
     axes[0].set_ylabel("Effective uptime, u_eff", color=INK)
     axes[1].set_xlabel("Equipment cost per truck, K", color=INK)
     colorbar(fig, cf, list(axes), p_crit)
-    fig.suptitle(f"Payback by savings rate ({incentive}). Blue: {base.payback_required_yr:g}-yr "
+    smooth = ", with smoothing saving" if SMOOTHING else ""
+    fig.suptitle(f"Payback by savings rate ({incentive}{smooth}). Blue: {base.payback_required_yr:g}-yr "
                  f"requirement. Orange: break-even.", fontsize=10, color=INK)
-    fig.savefig(config.FIGURES / "s6_payback_map_savings.png", dpi=200, bbox_inches="tight")
+    fig.savefig(config.FIGURES / f"s6_payback_map_savings{sfx}.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
+
+    # Figure C (smoothing run only): coupling alone vs. with smoothing, same color scale.
+    if SMOOTHING:
+        compare_figure(base, k, u, net)
 
     # Tables.
     cases = {
@@ -240,12 +299,16 @@ def main() -> None:
         f"savings {hi_d:.1%}": replace(base, savings_coupled=hi_d),
         "fuel +60%": replace(base, fuel_cost_per_mi=config.ECON_RANGES["fuel_cost_per_mi"][1]),
     }
+    if SMOOTHING:
+        s_lo, s_hi = config.ECON_RANGES["congested_share"]
+        cases[f"congested share {s_lo:.0%}"] = replace(base, congested_share=s_lo)
+        cases[f"congested share {s_hi:.0%}"] = replace(base, congested_share=s_hi)
     k_table = np.array([k_lo, 1500, 2000, 2500, k_hi])
     thr = threshold_table(cases, k_table, net)
     summ = summary_table(cases, net)
-    thr.to_csv(config.TABLES / "s6_payback_thresholds.csv", index=False)
-    summ.to_csv(config.TABLES / "s6_payback_summary.csv", index=False)
-    write_macros(summ, config.TABLES / "s6_payback_macros.tex")
+    thr.to_csv(config.TABLES / f"s6_payback_thresholds{sfx}.csv", index=False)
+    summ.to_csv(config.TABLES / f"s6_payback_summary{sfx}.csv", index=False)
+    write_macros(summ, config.TABLES / f"s6_payback_macros{sfx}.tex")
 
     show = thr[thr.equipment_cost == k_lo].drop(columns="equipment_cost")
     print(f"Thresholds at K = ${k_lo:,.0f} (effective uptime; >1 means unreachable):")
