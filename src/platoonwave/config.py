@@ -292,6 +292,13 @@ class Matching:
     peak_hours: float = 4.0                  # congested hours a day, per direction  [ASSUMED, WaveX 6-10 am]
     reach_depth: int = 100                   # vehicles counted in Experiment A's public saving  [DECIDE, Sec. 9]
     min_trucks: int = 20_000                 # trucks simulated per table point (precision)
+    # Carriers outside the large fleets (Sec. 10). Owner-operators run old trucks and want fast payback.
+    owner_operator_share: float = 0.17       # ~350,000 owner-operators [SRC ooida_facts] of ~2.1M active freight tractors [SRC oliverwyman2025]
+    oo_older_share: float = 0.85             # their trucks: 12 yr old on average; AEB 10%, adaptive cruise 20%  [SRC ooida2022 pp.28, 49]
+    fleet_older_share: float = 0.15          # [ASSUMED] for-hire fleet trucks average 3.6 yr [SRC atri2026, via fleetowner2026];
+                                             #     collision mitigation + ACC standard on main highway models since 2016-19 [SRC fleetowner2016, truckinginfo_t680]
+    adas_cost: float = 1_750                 # an older truck's first purchase: collision avoidance $1,500 + ACC $250  [SRC nacfe2016 p.59]
+    payback_oo_yr: float = 0.8               # owner-operator mean, 10 months  [SRC sujan2022]
 
     @property
     def trucks_per_dir_day(self) -> float:
@@ -311,4 +318,12 @@ MATCH_RANGES = MappingProxyType({
     "follower_share": (0.5, 0.75),           # NREL 2.7-5.3% lead vs 2.8-9.7% follower
     "large_share_scale": (0.5, 2.0),         # multiplies every large fleet's share
     "u_cong": (0.15, 0.31),                  # s8 speed bands
+    # carrier types (Sec. 10)
+    "owner_operator_share": (0.12, 0.20),    # 350k of 2.97M Class 8 tractors .. of 2.1M active freight tractors
+    "oo_older_share": (0.70, 0.90),          # around OOIDA's 10% AEB / 20% ACC  [SRC ooida2022]
+    "fleet_older_share": (0.0, 0.40),        # [ASSUMED]
+    "payback_oo_yr": (0.6, 1.2),             # [ASSUMED] around the 10-month mean
+    # uncertainty in the kit and in fleets' payback rule (not carrier differences: those are modelled)
+    "kit_cost": (525.0, 2_100.0),            # V2V retrofit alone ~$450-550/truck [SRC usdot_v2v_retrofit] .. 2x NACFE [ASSUMED]
+    "payback_fleet_yr": (1.0, 2.0),          # [ASSUMED] around the 18-month fleet mean
 })

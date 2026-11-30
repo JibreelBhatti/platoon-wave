@@ -17,13 +17,19 @@ Pipeline (H5-H9):
   2. Decisions. A truck's net benefit is N = drafting + smoothing - R. Drafting comes from the
      tables; smoothing is s M p g_s(a), where g_s(a) is Experiment B's private advantage at
      corridor adoption a. A large fleet equips all its corridor trucks or none (it captures its own
-     partner effect). Small carriers decide one truck at a time and differ in congested share s.
-     Anyone equips if (K - rebate) / N <= the required payback. The public benefit never enters.
-  3. Equilibria. Best responses are repeated until nothing changes, from no adoption (low) and
-     from full adoption (high). Different end points mean a tipping point.
-  4. Incentive. A rebate on K applies until adoption settles, then is withdrawn. The smallest rebate
-     after which adoption stays at the high equilibrium unaided is the one-time incentive.
-     Replacements after the equipment's life are unsubsidized, which is the self-sustaining test.
+     partner effect). Other trucks decide one at a time and differ in congested share s; they are
+     split into other fleets and owner-operators (own payback rule), each part modern or older.
+     An older truck's first purchase also needs collision avoidance and adaptive cruise; a
+     replacement truck has both, so it pays only the kit K. Anyone equips if
+     (cost - rebate) / N <= the required payback. The public benefit never enters.
+  3. Equilibria. Best responses are repeated until nothing changes: today from no adoption (low);
+     at replacement costs from no adoption (later) and from full adoption (high). If later and
+     high differ there is a tipping point.
+  4. Incentive. A rebate ($ per truck that equips) applies at today's costs until adoption settles,
+     then is withdrawn. The smallest rebate after which adoption stays at the high equilibrium at
+     replacement costs, unaided, is the one-time incentive (the self-sustaining test). Its CO2 is
+     counted against the no-policy path (later), so adoption that replacement brings anyway is not
+     credited to the rebate.
   5. Accounting (separate from decisions): private drafting and smoothing fuel, the public CO2 from
      Experiments A x B, incentive cost and cost per tonne.
 """
@@ -31,6 +37,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Optional
 
 import numpy as np
@@ -165,15 +172,41 @@ def curves_from_tables(s10_summary: pd.DataFrame, s9c_cumulative: pd.DataFrame, 
     return Curves(d["share"].to_numpy(float), adv, shape, level)
 
 
+FIRST, REPLACEMENT = "first", "replacement"
+
+
+@dataclass(frozen=True)
+class Segment:
+    """Trucks outside the large fleets, deciding one truck at a time."""
+    name: str
+    share: float                          # share of eligible corridor trucks
+    payback_yr: Optional[float] = None    # required payback; None: Money.payback_yr (fleets)
+    older_share: float = 0.0              # share without collision avoidance and adaptive cruise
+
+
 @dataclass(frozen=True)
 class Population:
     large_shares: tuple[float, ...]       # each large fleet's share of eligible corridor trucks
     s_large: float                        # congested share of a large fleet's miles
-    s_small: tuple[float, float]          # small carriers' congested shares, uniform on this range
+    s_small: tuple[float, float]          # other carriers' congested shares, uniform on this range
+    segments: tuple[Segment, ...] = ()    # () means one segment of fleet trucks, all modern
 
     @property
     def small_share(self) -> float:
         return 1.0 - sum(self.large_shares)
+
+    @cached_property
+    def types(self) -> tuple[tuple[float, Optional[float], bool], ...]:
+        """(share of corridor trucks, required payback or None, older) for each kind of small-carrier truck."""
+        segs = self.segments or (Segment("fleets", self.small_share),)
+        if abs(sum(s.share for s in segs) - self.small_share) > 1e-9:
+            raise ValueError("segments must cover every truck outside the large fleets")
+        return tuple((s.share * w, s.payback_yr, older) for s in segs
+                     for older, w in ((False, 1.0 - s.older_share), (True, s.older_share)) if w > 0)
+
+    @cached_property
+    def type_weights(self) -> np.ndarray:
+        return np.array([w for w, _, _ in self.types])
 
 
 @dataclass(frozen=True)
@@ -183,11 +216,12 @@ class Money:
     corridor_mi: float
     price: float
     recurring: float                      # R, $/yr
-    equipment: float                      # K
-    payback_yr: float
+    equipment: float                      # K, the platooning kit: what every truck pays, and all a replacement pays
+    payback_yr: float                     # fleets' required payback
     life_yr: int
     kg_per_gal: float
     u_cong: float                         # coupling uptime in congestion (s8)
+    adas_cost: float = 0.0                # extra for an older truck's first purchase: collision avoidance + ACC
 
     @property
     def trips_per_year(self) -> float:
@@ -198,17 +232,23 @@ class Money:
 @dataclass
 class State:
     large: np.ndarray                     # 0/1 per large fleet
-    small: float                          # share of small-carrier trucks equipped
+    small: np.ndarray                     # share equipped, per kind of small-carrier truck (Population.types)
 
     def adoption(self, pop: Population) -> float:
-        return float(np.dot(pop.large_shares, self.large) + pop.small_share * self.small)
+        return float(np.dot(pop.large_shares, self.large) + np.dot(pop.type_weights, self.small))
 
     def copy(self) -> "State":
-        return State(self.large.copy(), self.small)
+        return State(self.large.copy(), self.small.copy())
 
 
 class AdoptionModel:
-    """Fleet decisions and their consequences for one variant (a key of VARIANTS)."""
+    """Fleet decisions and their consequences for one variant (a key of VARIANTS).
+
+    Two cost phases. FIRST: today's purchase, where an older truck also needs collision avoidance and
+    adaptive cruise (Money.adas_cost). REPLACEMENT: once trucks are replaced, every truck pays only the
+    kit, because new tractors come with both. Adoption sustains itself if it holds in the REPLACEMENT
+    phase without any subsidy.
+    """
 
     def __init__(self, variant: str, tables: Tables, pop: Population, curves: Curves, money: Money):
         if variant not in VARIANTS:
@@ -232,9 +272,14 @@ class AdoptionModel:
         return self.t.v2_at("other", stat, a, 0.0, CROSS_RULE[self.variant])
 
     # --- decisions -------------------------------------------------------------------------------
-    def _required(self, rebate: float) -> float:
-        """Net annual benefit needed to meet the payback rule."""
-        return self.m.equipment * (1.0 - rebate) / self.m.payback_yr
+    def cost(self, older: bool, phase: str) -> float:
+        """What a truck pays to equip, before any rebate."""
+        return self.m.equipment + (self.m.adas_cost if older and phase == FIRST else 0.0)
+
+    def _required(self, rebate: float, older: bool = False, payback: Optional[float] = None,
+                  phase: str = FIRST) -> float:
+        """Net annual benefit needed to meet the payback rule, after a rebate of `rebate` dollars."""
+        return max(self.cost(older, phase) - rebate, 0.0) / (payback if payback is not None else self.m.payback_yr)
 
     def net_large(self, i: int, a_with: float) -> float:
         m = self.m
@@ -242,62 +287,87 @@ class AdoptionModel:
         smooth = self.pop.s_large * m.annual_miles * m.price * self.c.gs(a_with)
         return draft + smooth - m.recurring
 
-    def small_share_adopting(self, a: float, rebate: float) -> float:
+    def small_share_adopting(self, a: float, rebate: float, phase: str = FIRST) -> np.ndarray:
+        """Share equipping, per kind of small-carrier truck: those whose congested share s is high enough."""
         m = self.m
         draft = m.trips_per_year * self._small_stat(a, "value")
         per_s = m.annual_miles * m.price * self.c.gs(a)           # smoothing value per unit of s
-        s_star = (self._required(rebate) + m.recurring - draft) / per_s if per_s > 0 else np.inf
         lo, hi = self.pop.s_small
-        return float(np.clip((hi - s_star) / (hi - lo), 0.0, 1.0))
+        out = np.empty(len(self.pop.types))
+        for j, (_, payback, older) in enumerate(self.pop.types):
+            gap = self._required(rebate, older, payback, phase) + m.recurring - draft
+            s_star = gap / per_s if per_s > 0 else (-np.inf if gap <= 0 else np.inf)
+            out[j] = np.clip((hi - s_star) / (hi - lo), 0.0, 1.0)
+        return out
 
-    def best_response(self, st: State, rebate: float) -> State:
+    def best_response(self, st: State, rebate: float, phase: str = FIRST) -> State:
         new = st.copy()
-        need = self._required(rebate)
+        need = self._required(rebate, phase=phase)                  # large fleets: young trucks, fleet payback
         for i in np.argsort(self.pop.large_shares)[::-1]:          # largest fleets first
             f = self.pop.large_shares[i]
             a_with = new.adoption(self.pop) - f * new.large[i] + f
             new.large[i] = 1.0 if self.net_large(i, a_with) >= need else 0.0
-        target = self.small_share_adopting(new.adoption(self.pop), rebate)
+        target = self.small_share_adopting(new.adoption(self.pop), rebate, phase)
         new.small = 0.5 * new.small + 0.5 * target
         return new
 
-    def equilibrium(self, start: State, rebate: float = 0.0, max_iter: int = 500, tol: float = 1e-6) -> State:
+    def equilibrium(self, start: State, rebate: float = 0.0, phase: str = FIRST, max_iter: int = 500,
+                    tol: float = 1e-6) -> State:
         st = start.copy()
         for _ in range(max_iter):
-            nxt = self.best_response(st, rebate)
-            if np.array_equal(nxt.large, st.large) and abs(nxt.small - st.small) < tol:
+            nxt = self.best_response(st, rebate, phase)
+            if np.array_equal(nxt.large, st.large) and np.max(np.abs(nxt.small - st.small), initial=0.0) < tol:
                 return nxt
             st = nxt
         return st
 
     def none(self) -> State:
-        return State(np.zeros(len(self.pop.large_shares)), 0.0)
+        return State(np.zeros(len(self.pop.large_shares)), np.zeros(len(self.pop.types)))
 
     def everyone(self) -> State:
-        return State(np.ones(len(self.pop.large_shares)), 1.0)
+        return State(np.ones(len(self.pop.large_shares)), np.ones(len(self.pop.types)))
 
     # --- incentive -------------------------------------------------------------------------------
+    def rebate_cost(self, st: State, rebate: float) -> float:
+        """Rebate paid per eligible corridor truck: every truck that equips gets it, up to its own cost."""
+        large = float(np.dot(self.pop.large_shares, st.large)) * min(rebate, self.cost(False, FIRST))
+        small = sum(w * x * min(rebate, self.cost(older, FIRST))
+                    for (w, _, older), x in zip(self.pop.types, st.small))
+        return large + small
+
     def incentive(self, tol: float = 0.01) -> dict:
-        """Smallest one-time rebate (share of K) after which adoption stays high unaided."""
-        low = self.equilibrium(self.none())
-        high = self.equilibrium(self.everyone())
-        a_low, a_high = low.adoption(self.pop), high.adoption(self.pop)
-        out = {"a_low": a_low, "a_high": a_high, "tipping": a_high - a_low > tol, "low": low, "high": high}
-        if not out["tipping"]:
-            out.update(rebate=np.nan, a_subsidized=np.nan, cost_per_corridor_truck=0.0, final=low)
-            return out
+        """Smallest one-time rebate ($ per truck that equips today) after which adoption stays high unaided.
+
+        low     today, no policy (FIRST costs, from no adoption)
+        later   no policy, once older trucks have been replaced (REPLACEMENT costs, from no adoption)
+        high    the most adoption that sustains itself (REPLACEMENT costs, from everyone)
+        A rebate works if adoption reached with it today (FIRST costs) then holds at REPLACEMENT costs
+        without it. Zero if no rebate is needed (adoption starts alone, or replacement gets there).
+        """
+        low = self.equilibrium(self.none(), phase=FIRST)
+        later = self.equilibrium(self.none(), phase=REPLACEMENT)
+        high = self.equilibrium(self.everyone(), phase=REPLACEMENT)
+        pop = self.pop
+        a_high = high.adoption(pop)
+        out = {"a_low": low.adoption(pop), "a_low_later": later.adoption(pop), "a_high": a_high,
+               "tipping": a_high - later.adoption(pop) > tol, "low": low, "later": later, "high": high}
 
         def lands_high(r):
-            during = self.equilibrium(self.none(), rebate=r)
-            after = self.equilibrium(during, rebate=0.0)
-            return after.adoption(self.pop) >= a_high - tol, during, after
+            during = self.equilibrium(self.none(), rebate=r, phase=FIRST)
+            after = self.equilibrium(during, phase=REPLACEMENT)
+            return after.adoption(pop) >= a_high - tol, during, after
 
-        ok, during, after = lands_high(1.0)
+        ok, during, after = lands_high(0.0)
+        if ok:
+            out.update(rebate=0.0, a_subsidized=np.nan, cost_per_corridor_truck=0.0, final=after)
+            return out
+        r_max = self.cost(True, FIRST)
+        ok, during, after = lands_high(r_max)
         if not ok:
-            out.update(rebate=np.inf, a_subsidized=during.adoption(self.pop), cost_per_corridor_truck=np.nan,
+            out.update(rebate=np.inf, a_subsidized=during.adoption(pop), cost_per_corridor_truck=np.nan,
                        final=after)
             return out
-        lo, hi = 0.0, 1.0
+        lo, hi = 0.0, r_max
         for _ in range(25):
             mid = 0.5 * (lo + hi)
             if lands_high(mid)[0]:
@@ -305,9 +375,8 @@ class AdoptionModel:
             else:
                 lo = mid
         ok, during, after = lands_high(hi)
-        a_sub = during.adoption(self.pop)
-        out.update(rebate=hi, a_subsidized=a_sub, final=after,
-                   cost_per_corridor_truck=hi * self.m.equipment * a_sub)      # paid to every truck that buys
+        out.update(rebate=hi, a_subsidized=during.adoption(pop), final=after,
+                   cost_per_corridor_truck=self.rebate_cost(during, hi))
         return out
 
     # --- accounting (never used in decisions) --------------------------------------------------
@@ -317,9 +386,9 @@ class AdoptionModel:
         groups: list[tuple[float, float, Optional[int]]] = [
             (pop.large_shares[i] * st.large[i], pop.s_large, i) for i in range(len(pop.large_shares))]
         lo, hi = pop.s_small
-        if st.small > 0:
-            s_mean = hi - 0.5 * st.small * (hi - lo)                    # adopters are those with the highest s
-            groups.append((pop.small_share * st.small, s_mean, None))
+        for (w, _, _), x in zip(pop.types, st.small):
+            if x > 0:
+                groups.append((w * x, hi - 0.5 * x * (hi - lo), None))  # adopters are those with the highest s
         draft = smooth = public = 0.0
         for w, s, i in groups:
             if w == 0:
@@ -358,12 +427,17 @@ def setup_from_config(match=None, econ=None, hour_weights=None) -> tuple[Corrido
     corridor = Corridor(pe, tuple(h * mph for h in mt.headroom_mph), tuple(mt.headroom_probs),
                         mt.trucks_per_dir_day * mt.platoonable_share, hour_weights)
     lo, hi = mt.large_share_range
-    pop = Population(tuple(float(f) for f in np.geomspace(lo, hi, mt.n_large_fleets)), e.congested_share,
-                     tuple(mt.s_small_range))
+    large = tuple(float(f) for f in np.geomspace(lo, hi, mt.n_large_fleets))
+    rest = 1.0 - sum(large)
+    oo = min(mt.owner_operator_share, rest)
+    segments = (Segment("fleets", rest - oo, None, mt.fleet_older_share),
+                Segment("owner-operators", oo, mt.payback_oo_yr, mt.oo_older_share))
+    pop = Population(large, e.congested_share, tuple(mt.s_small_range), segments)
     recurring = economics.recurring_cost(e.annual_miles, e.operating_cost_per_mi, e.coordination_cost_per_yr,
                                          e.lead_penalty_per_yr, e.hassle_cost_per_yr)
     money = Money(e.annual_miles, mt.platoonable_share, mt.corridor_mi, price, recurring, e.equipment_cost,
-                  e.payback_required_yr, e.equipment_life_yr, config.DIESEL_KG_CO2_PER_GAL, mt.u_cong)
+                  e.payback_required_yr, e.equipment_life_yr, config.DIESEL_KG_CO2_PER_GAL, mt.u_cong,
+                  mt.adas_cost)
     return corridor, pop, money
 
 
@@ -402,24 +476,28 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
     if verbose:
         print(f"value tables built in {time.time() - t0:.0f} s; pairs can form up to "
               f"{tables.meta['max_gap_s'] / 60:.1f} min apart")
-    rows, models = [], {}
+    rows, models, finals = [], {}, {}
     for v in VARIANTS:
         model = AdoptionModel(v, tables, pop, curves, money)
         inc = model.incentive()
         co2_low = model.co2_per_corridor_truck(inc["low"])
+        co2_later = model.co2_per_corridor_truck(inc["later"])         # the no-policy counterfactual
         co2_final = model.co2_per_corridor_truck(inc["final"])
-        extra_t = (co2_final["total_t"] - co2_low["total_t"]) * money.life_yr
+        extra_t = (co2_final["total_t"] - co2_later["total_t"]) * money.life_yr
         cost = inc["cost_per_corridor_truck"]
-        rows.append({"variant": v, "a_low": inc["a_low"], "a_high": inc["a_high"], "tipping": inc["tipping"],
-                     "rebate_share_of_K": inc["rebate"], "a_during_rebate": inc["a_subsidized"],
-                     "a_after": inc["final"].adoption(pop),
+        rows.append({"variant": v, "a_low": inc["a_low"], "a_low_later": inc["a_low_later"],
+                     "a_high": inc["a_high"], "tipping": inc["tipping"],
+                     "rebate_usd": inc["rebate"], "rebate_share_of_K": inc["rebate"] / money.equipment,
+                     "a_during_rebate": inc["a_subsidized"], "a_after": inc["final"].adoption(pop),
                      "cost_per_corridor_truck": cost,
-                     "co2_t_per_truck_yr_low": co2_low["total_t"], "co2_t_per_truck_yr_after": co2_final["total_t"],
+                     "co2_t_per_truck_yr_low": co2_low["total_t"], "co2_t_per_truck_yr_later": co2_later["total_t"],
+                     "co2_t_per_truck_yr_after": co2_final["total_t"],
                      "co2_after_drafting": co2_final["drafting_t"], "co2_after_smoothing": co2_final["smoothing_t"],
                      "co2_after_public": co2_final["public_t"],
                      "extra_t_per_truck_life": extra_t,
-                     "usd_per_tonne": cost / extra_t if extra_t > 0 and np.isfinite(cost) else np.nan,
+                     "usd_per_tonne": cost / extra_t if extra_t > 0 and cost > 0 and np.isfinite(cost) else np.nan,
                      "large_fleets_equipped_low": int(inc["low"].large.sum()),
                      "large_fleets_equipped_after": int(inc["final"].large.sum())})
-        models[v] = model
-    return pd.DataFrame(rows), {"tables": tables, "models": models, "pop": pop, "money": money, "curves": curves}
+        models[v], finals[v] = model, inc["final"]
+    return pd.DataFrame(rows), {"tables": tables, "models": models, "finals": finals, "pop": pop, "money": money,
+                                "curves": curves}

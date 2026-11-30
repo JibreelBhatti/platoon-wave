@@ -3,8 +3,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from dataclasses import replace
+
 from platoonwave.adoption import (
-    AdoptionModel, Corridor, Curves, Money, Population, Tables, build_tables, curves_from_tables,
+    FIRST, REPLACEMENT, AdoptionModel, Corridor, Curves, Money, Population, Segment, Tables, build_tables,
+    curves_from_tables,
 )
 from platoonwave.matching import FOLLOWER_ONLY, MILE, SELFISH, PairEconomics
 
@@ -65,15 +68,15 @@ def test_partner_effect_creates_a_tipping_point_and_the_rebate_is_minimal():
     m = AdoptionModel("cross_coop", toy_tables(lambda x: 30.0 * x), POP, flat_curves(0.002), MONEY)
     inc = m.incentive()
     assert inc["tipping"] and inc["a_low"] < 0.05 and inc["a_high"] > 0.9
-    assert 0 < inc["rebate"] <= 1
-    during = m.equilibrium(m.none(), rebate=inc["rebate"] - 0.02)          # a little less: falls back
+    assert 0 < inc["rebate"] <= MONEY.equipment                              # dollars per truck
+    during = m.equilibrium(m.none(), rebate=inc["rebate"] - 20)             # $20 less: falls back
     assert m.equilibrium(during).adoption(POP) < inc["a_high"] - 0.01
 
 
 def test_within_fleet_ignores_other_fleets():
     m = AdoptionModel("within", toy_tables(lambda x: 30.0 * x), POP, flat_curves(0.0), MONEY)
     assert m.net_large(0, 1.0) == m.net_large(0, 0.05)                    # only the fleet's own density counts
-    assert m.small_share_adopting(1.0, 0.0) == 0.0                         # small carriers cannot self-match
+    assert np.all(m.small_share_adopting(1.0, 0.0) == 0.0)                  # small carriers cannot self-match
 
 
 def test_nobody_equipped_saves_nothing():
@@ -105,3 +108,41 @@ def test_each_cross_fleet_variant_reads_its_own_rule():
     assert AdoptionModel("cross_selfish", t, POP, curves, MONEY)._small_stat(0.5, "value") == 5.0
     with pytest.raises(ValueError):
         AdoptionModel("cross_unknown", t, POP, curves, MONEY)
+
+
+def older_population(older_share=1.0, payback=None):
+    return Population(large_shares=(0.05,), s_large=0.10, s_small=(0.05, 0.25),
+                      segments=(Segment("fleets", 0.95, payback, older_share),))
+
+
+def test_segments_must_cover_every_small_carrier_truck():
+    with pytest.raises(ValueError):
+        _ = Population((0.05,), 0.1, (0.05, 0.25), (Segment("fleets", 0.5),)).types
+
+
+def test_older_trucks_wait_for_replacement_and_the_rebate_is_not_credited_with_it():
+    """Smoothing pays for the kit ($1,050) but not for kit + collision avoidance + ACC ($2,800).
+    Older trucks stay out today and join at replacement, with no rebate needed."""
+    money = replace(MONEY, adas_cost=1_750)
+    pop = older_population()
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), pop, flat_curves(0.1), money)
+    assert m.cost(True, FIRST) == 2_800 and m.cost(True, REPLACEMENT) == m.cost(False, FIRST) == 1_050
+    inc = m.incentive()
+    assert inc["a_low"] < inc["a_low_later"] and inc["a_low_later"] == pytest.approx(inc["a_high"])
+    assert not inc["tipping"] and inc["rebate"] == 0.0 and inc["cost_per_corridor_truck"] == 0.0
+
+
+def test_a_shorter_required_payback_means_fewer_trucks_equip():
+    m_fleet = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), older_population(0.0), flat_curves(0.02), MONEY)
+    m_oo = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), older_population(0.0, 0.8), flat_curves(0.02),
+                         MONEY)
+    fleet, oo = m_fleet.small_share_adopting(0.5, 0.0)[0], m_oo.small_share_adopting(0.5, 0.0)[0]
+    assert 0 < oo < fleet < 1
+
+
+def test_rebate_paid_to_each_truck_is_capped_at_its_own_cost():
+    money = replace(MONEY, adas_cost=1_750)
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), older_population(0.5), flat_curves(0.0), money)
+    st = m.everyone()
+    # large fleet 5% and modern half of the rest capped at $1,050; older half gets the full $2,000
+    assert m.rebate_cost(st, 2_000) == pytest.approx(0.05 * 1_050 + 0.475 * 1_050 + 0.475 * 2_000)
