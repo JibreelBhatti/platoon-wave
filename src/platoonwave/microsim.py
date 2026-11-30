@@ -148,12 +148,13 @@ def simulate_string(
     n = len(params)
     lengths_ahead = np.r_[lead_length, [p.length for p in params[:-1]]]
 
-    v = np.full(n, max(vl[0], 0.0))
+    # Each follower starts at a speed it can hold, at a normal gap. Starting at 0.999 v0 would put it
+    # at its equilibrium gap near v0, which is close to a kilometre for a truck (initialization artifact).
+    v = np.array([min(max(vl[0], 0.0), p.v0) for p in params])
     x = np.empty(n)
     front = xl[0]
     for i, p in enumerate(params):
-        v_start = min(v[i], 0.999 * p.v0)
-        x[i] = front - lengths_ahead[i] - float(equilibrium_gap(v_start, p))
+        x[i] = front - lengths_ahead[i] - float(equilibrium_gap(min(v[i], 0.9 * p.v0), p))
         front = x[i]
 
     rec_t, rec_x, rec_v, rec_a = [], [], [], []

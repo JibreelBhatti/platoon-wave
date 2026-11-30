@@ -225,15 +225,21 @@ class AbsorberRules:
 
 @dataclass(frozen=True)
 class PlatoonRules:
-    """Follower rule, coupling state machine and cut-ins (Block E)."""
-    follower_s0: float | None = None      # a_F = k_s(g - s0 - h v) + k_v dv  [DECIDE E]
-    follower_h: float | None = None       # time gap, s  [DECIDE E]
-    k_s: float | None = None              # [DECIDE E]
-    k_v: float | None = None              # [DECIDE E]
-    decouple_gap: float | None = None     # coupling breaks above this gap, m  [DECIDE E]
-    recouple_time_s: float | None = None  # time to re-form after a break  [DECIDE E]
-    cutin_rate_ref: float | None = None   # lambda at the reference gap, 1/s  [DECIDE E]
-    cutin_gap_ref: float | None = None    # reference gap for lambda(g), m  [DECIDE E]
+    """Two-truck platoon: CACC follower, coupling state machine, inter-truck cut-ins (Block E).
+
+    Inter-truck cut-ins reuse ABSORBER.cutin_rate_safe and ABSORBER.cutin_ell on the follower's
+    margin g - s0 - t_min * v (Section 7 model).
+    """
+    h: float = 0.6                        # [SRC fhwa_datp] CACC time gap, short end of 0.6-1.8 s
+    k_s: float = 0.2                      # [ASSUMED] gap gain, 1/s^2 (E1: string stable for any positive gains when k_a = 1)
+    k_v: float = 0.6                      # [ASSUMED] speed gain, 1/s
+    k_a: float = 1.0                      # [DECIDE E] feedforward of the lead truck's acceleration (CACC)
+    v_off: float = 40 * MPH_TO_MS         # [SRC peloton2019] platoon dissolves below 40 mph; 35 mph sensitivity [SRC peloton_tops]
+    v_on: float = 45 * MPH_TO_MS          # [ASSUMED] re-form threshold (hysteresis)
+    t_form: float = 30.0                  # [ASSUMED] s continuously above v_on before re-forming
+    h_aero: float = 0.84                  # [SRC fdot_datp] drafting counts (chi = 1) when engaged and gap <= h_aero * v (80 ft at 65 mph)
+    cutter_stay_mean_s: float = 60.0      # [ASSUMED] mean stay of a cutter between the trucks
+    cutter_exit_ell: float | None = None  # [ASSUMED] None = constant exit rate; else exit rate x e per ell metres the cutter's gap ahead shrinks
 
 
 ABSORBER = AbsorberRules()

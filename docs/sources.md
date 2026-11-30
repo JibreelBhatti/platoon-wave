@@ -224,3 +224,45 @@ American Transportation Research Institute. (2026). *Top truck bottlenecks*.
 ### ipcc_ar6_syr · to check
 IPCC. (2023). Summary for policymakers. In *Climate Change 2023: Synthesis Report*.
 - Headline statements A.4, B.4, D.1 (used in draft 1). Confirm the statement numbers.
+
+## peloton2019
+Peloton Technology (2019), "Driver-Assistive Truck Platooning", Mobility21 UTC Mobility Summit slides.
+https://mobility21.cmu.edu/wp-content/uploads/2019/05/boyd.pdf
+- Platoons "dissolve automatically below 40 MPH"; operational domain: multi-lane, divided, limited-access highways in moderate or low traffic.
+- Used for: PLATOON.v_off = 40 mph (base).
+
+## peloton_tops
+Peloton Technology, "Teamwork for Freight Safety & Efficiency", slides hosted by UW-Madison TOPS Lab (uploaded 2019).
+https://topslab.wisc.edu/wp-content/uploads/2019/10/Truck-Platooning_Peloton-Technology.pdf
+- Earlier statement of the same rule with "below 35 MPH".
+- Used for: v_off sensitivity case (35 mph).
+
+## fdot_datp
+Florida DOT (n.d.), "Driver Assistive Truck Platooning: Considerations for Florida State Agencies".
+https://fdot.gov/docs/default-source/legislative/documents/datp.pdf
+- Peloton sets the target inter-vehicle distance between 36 and 80 feet depending on its operational design domain.
+- Used for: PLATOON.h_aero = 0.84 s (80 ft at 65 mph); cross-check of h = 0.6 s (~0.4-0.8 s at 65 mph).
+
+## fhwa_datp
+Noblis Inc. (2022), "Truck Platooning Early Deployment Assessment - Independent Evaluation: Expanded Analysis Plan", FHWA-JPO-22-962.
+https://rosap.ntl.bts.gov/view/dot/64246
+- Time gaps of 1.1-1.9 s in ACC mode and 0.6-1.8 s in CACC mode.
+- Used for: ABSORBER.t_min = 1.1 s; PLATOON.h = 0.6 s.
+
+## path_cacc_conops
+Nowakowski, Shladover, Lu, Thompson, Kailas (2015), "CACC for Truck Platooning: Operational Concept Alternatives", California PATH.
+https://path.berkeley.edu/wp-content/uploads/2024/11/cacc_truck_platooning_conops_v10.pdf
+- Cut-ins by unequipped vehicles "nearly unavoidable, even at following time gaps of 0.6 s"; KONVOI cut-ins negated most expected fuel gains.
+- Used for: qualitative support for the cut-in model (Section 7); no quantitative rate.
+
+## path_cacc_final
+Shladover et al. (2018), "CACC for Partially Automated Truck Platooning: Final Report", California PATH.
+https://path.berkeley.edu/wp-content/uploads/2024/11/cacc_truck_platooning_finalreport.pdf
+- The longest time-gap settings "tended to encourage cut-ins by other vehicles".
+- Used for: direction of the cut-in rate (increasing with gap).
+
+## zhang2025vsldata
+Zhang, Zhang, Quinones-Grueiro, Barbour, Biswas, Work (2025), I-24 VSL operation data set, Zenodo, doi:10.5281/zenodo.16376854.
+- 67 VSL controllers, both directions, 9 Mar 2024 - 9 Sep 2025, ~30 s updates; posted limits 30-70 mph in 10 mph steps.
+- Gotcha: write_time carries a spurious -05:51 offset (LMT); use wall-clock time, never convert to UTC.
+- Used for: Section 7 VSL finding; Block J comparison of posted vs detector speeds.
