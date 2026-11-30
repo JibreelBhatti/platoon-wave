@@ -4,11 +4,13 @@ Run from the repo root, after s9c_reach.py --noise 0.2 and s10_penetration.py:
     python3 scripts/s11_matching.py
     python3 scripts/s11_matching.py --peaked          # business-day hourly profile instead of flat
 
-Three variants of who can platoon with whom (paper Sec. 10):
+Four variants of who can platoon with whom (paper Sec. 10):
     within          only trucks of the same fleet; the lead slows down for its own fleet
-    cross_selfish   any equipped trucks; a lead slows down only for its own fleet, otherwise the
-                    follower must catch up alone within its speed headroom
-    cross_coop      any equipped trucks, with an agreement to share the benefit, so the lead slows down
+    cross_follower  any equipped trucks; across fleets the lead never slows, so the follower must
+                    catch up alone within its speed headroom (pessimistic bound)
+    cross_selfish   any equipped trucks, no agreement and no payments; each truck acts for itself,
+                    so a lead slows only when that raises its own value (matching.py, rule SELFISH)
+    cross_coop      any equipped trucks, with an agreement to share the benefit
 
 For each: where adoption settles with no policy (from none, and from everyone), whether there is a
 tipping point, the smallest one-time rebate on K after which adoption stays high unaided, what it
@@ -30,28 +32,35 @@ import pandas as pd
 
 from platoonwave import config
 from platoonwave.adoption import VARIANTS, evaluate_variants
+from platoonwave.matching import FOLLOWER_ONLY, SELFISH
 
-COLORS = {"within": "#6b6b6b", "cross_selfish": "#f47230", "cross_coop": "#257de0"}
+COLORS = {"within": "#6b6b6b", "cross_follower": "#f47230", "cross_selfish": "#00b894", "cross_coop": "#257de0"}
+RULE_NAME = {FOLLOWER_ONLY: "follower", SELFISH: "selfish"}
+SHORT = {"within": "Own fleet\nonly", "cross_follower": "Any fleet,\nfollower\nalone",     # panel (c) ticks
+         "cross_selfish": "Any fleet,\neach for\nitself", "cross_coop": "Any fleet,\nbenefit\nshared"}
 INK, INK_2 = "#222222", "#6b6b6b"
 
 
 def tables_frame(tables) -> pd.DataFrame:
     coop = pd.DataFrame({"density": tables.densities, **{f"coop_{k}": v for k, v in tables.coop.items()}})
     v2 = pd.DataFrame({"density": tables.v2_densities,
-                       **{f"selfish_{k}": tables.v2_other[k][:, 0] for k in tables.v2_other}})
+                       **{f"{RULE_NAME[r]}_{k}": tables.v2_other[r][k][:, 0]
+                          for r in (FOLLOWER_ONLY, SELFISH) for k in tables.v2_other[r]}})
     return coop.merge(v2, on="density", how="outer").sort_values("density")
 
 
 def figure(summary: pd.DataFrame, extras: dict, path) -> None:
     tables, models, money = extras["tables"], extras["models"], extras["money"]
     a = np.linspace(0.0, 1.0, 101)
-    fig, axes = plt.subplots(1, 3, figsize=(13, 3.9))
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.1))
 
     ax = axes[0]                                         # (a) coupled share vs density
     ax.plot(100 * a, [tables.coop_at("coupled", x) for x in a], color=COLORS["cross_coop"], lw=2,
             label="lead slows down (own fleet, or benefit shared)")
-    ax.plot(100 * a, [tables.v2_at("other", "coupled", x, 0.0) for x in a], color=COLORS["cross_selfish"], lw=2,
-            label="follower must catch up alone")
+    ax.plot(100 * a, [tables.v2_at("other", "coupled", x, 0.0, SELFISH) for x in a], color=COLORS["cross_selfish"],
+            lw=2, label="each truck acts for itself (no agreement)")
+    ax.plot(100 * a, [tables.v2_at("other", "coupled", x, 0.0, FOLLOWER_ONLY) for x in a],
+            color=COLORS["cross_follower"], lw=2, label="follower must catch up alone")
     ax.set_xlabel("equipped trucks it can pair with (% of corridor trucks)", color=INK)
     ax.set_ylabel("share of corridor trip coupled", color=INK)
     ax.set_title("(a) Finding a partner", fontsize=10, color=INK, loc="left")
@@ -59,14 +68,12 @@ def figure(summary: pd.DataFrame, extras: dict, path) -> None:
 
     ax = axes[1]                                         # (b) net annual benefit of a small carrier (s = 0.10)
     need = money.equipment / money.payback_yr
-    for v in ("cross_selfish", "cross_coop"):
+    for v in ("cross_follower", "cross_selfish", "cross_coop"):
         m = models[v]
         net = [money.trips_per_year * m._small_stat(x, "value")
                + 0.10 * money.annual_miles * money.price * m.c.gs(x) - money.recurring for x in a]
         ax.plot(100 * a, net, color=COLORS[v], lw=2, label=VARIANTS[v])
-    ax.axhline(need, color=INK_2, lw=1, ls="--")
-    ax.annotate(f"needed for a {money.payback_yr:g}-year payback", (98, need), textcoords="offset points",
-                xytext=(0, -12), ha="right", fontsize=8, color=INK_2)
+    ax.axhline(need, color=INK_2, lw=1, ls="--", label=f"needed for a {money.payback_yr:g}-year payback")
     ax.axhline(0, color=INK_2, lw=0.8)
     ax.set_xlabel("corridor trucks equipped (%)", color=INK)
     ax.set_ylabel("net benefit, $ per truck per year", color=INK)
@@ -82,15 +89,17 @@ def figure(summary: pd.DataFrame, extras: dict, path) -> None:
     rebate = summary["rebate_share_of_K"].to_numpy(float)
     after = summary["a_after"].to_numpy(float)
     for xi, tip, r, af in zip(x, tipping, rebate, after):
-        lab = "no tipping" if not tip else ("not enough" if not np.isfinite(r) else f"{100 * r:.0f}% of K")
+        lab = ("no tipping" if not tip else "not enough" if not np.isfinite(r)
+               else f"{100 * r:.1f}% of K" if r < 0.1 else f"{100 * r:.0f}% of K")
         ax.annotate(lab, (xi + 0.2, 100 * af), textcoords="offset points", xytext=(0, 3),
                     ha="center", fontsize=8, color=INK)
     ax.set_xticks(x)
-    ax.set_xticklabels([VARIANTS[v].replace(", ", ",\n") for v in summary["variant"]], fontsize=8)
+    ax.set_xticklabels([SHORT[v] for v in summary["variant"]], fontsize=8)
     ax.set_ylabel("corridor trucks equipped (%)", color=INK)
-    ax.set_ylim(0, 110)
+    ax.set_ylim(0, 128)                                  # room above the bars for one row of legend
+    ax.set_yticks(range(0, 101, 20))
     ax.set_title("(c) Where adoption settles", fontsize=10, color=INK, loc="left")
-    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax.legend(frameon=False, fontsize=8, loc="upper center", ncol=2, handlelength=1.2, columnspacing=1.2)
 
     for ax in axes:
         for side in ("top", "right"):

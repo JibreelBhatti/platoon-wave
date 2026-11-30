@@ -6,7 +6,7 @@ import pytest
 from platoonwave.adoption import (
     AdoptionModel, Corridor, Curves, Money, Population, Tables, build_tables, curves_from_tables,
 )
-from platoonwave.matching import MILE, PairEconomics
+from platoonwave.matching import FOLLOWER_ONLY, MILE, SELFISH, PairEconomics
 
 MPH = 0.44704
 V = 65 * MPH
@@ -28,8 +28,9 @@ def toy_tables(value_per_trip):
     coop = {"value": np.array([value_per_trip(x) for x in d]), "fuel": np.zeros(len(d)),
             "paired": np.zeros(len(d)), "coupled": np.zeros(len(d))}
     v2d, q = np.r_[0.0, 0.5, 1.0], np.array([0.0, 1.0])
-    grid = {k: np.zeros((3, 2)) for k in coop}
-    return Tables(d, coop, v2d, q, grid, {k: v.copy() for k, v in grid.items()})
+    own = {r: {k: np.zeros((3, 2)) for k in coop} for r in (FOLLOWER_ONLY, SELFISH)}
+    other = {r: {k: np.zeros((3, 2)) for k in coop} for r in (FOLLOWER_ONLY, SELFISH)}
+    return Tables(d, coop, v2d, q, own, other)
 
 
 def flat_curves(gs):
@@ -44,8 +45,12 @@ def test_tables_are_reproducible_and_density_helps():
                      min_trucks=4_000)
     np.testing.assert_array_equal(a.coop["value"], b.coop["value"])
     assert a.coop["paired"][0] == 0 and np.all(np.diff(a.coop["paired"]) > 0)     # more trucks, more partners
-    # V2 with every truck in one fleet is the cooperative pool
-    assert a.v2_own["paired"][1, 1] == pytest.approx(np.interp(0.5, a.densities, a.coop["paired"]), abs=0.03)
+    # a cross-fleet pool where every truck is in one fleet is the cooperative pool, under either rule
+    for rule in (FOLLOWER_ONLY, SELFISH):
+        assert a.v2_own[rule]["paired"][1, 1] == pytest.approx(np.interp(0.5, a.densities, a.coop["paired"]),
+                                                               abs=0.03)
+    # among strangers, a leader acting for itself never leaves fewer trucks paired than a passive one
+    assert a.v2_other[SELFISH]["paired"][1, 0] >= a.v2_other[FOLLOWER_ONLY]["paired"][1, 0] - 0.01
 
 
 def test_no_tipping_when_smoothing_alone_pays_everyone():
@@ -88,3 +93,15 @@ def test_curves_reproduce_experiment_b_by_hand():
     assert c.gs(0.05) == pytest.approx(0.0155, abs=2e-4) and c.gs(0.5) == pytest.approx(0.0082, abs=2e-4)
     assert c.gs(1.0) == c.gs(0.5)                                          # held at full adoption
     assert c.public(0.5) == pytest.approx(2.65 * 1.087 / 1.528)
+
+
+
+def test_each_cross_fleet_variant_reads_its_own_rule():
+    t = toy_tables(lambda x: 0.0)
+    t.v2_other[FOLLOWER_ONLY]["value"][:] = 1.0
+    t.v2_other[SELFISH]["value"][:] = 5.0
+    curves = flat_curves(0.0)
+    assert AdoptionModel("cross_follower", t, POP, curves, MONEY)._small_stat(0.5, "value") == 1.0
+    assert AdoptionModel("cross_selfish", t, POP, curves, MONEY)._small_stat(0.5, "value") == 5.0
+    with pytest.raises(ValueError):
+        AdoptionModel("cross_unknown", t, POP, curves, MONEY)

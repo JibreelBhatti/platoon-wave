@@ -193,7 +193,7 @@ def figure(torn: pd.DataFrame, pr: pd.DataFrame | None, path) -> None:
     ax.set_yticks(y)
     ax.set_yticklabels([LABELS.get(k, k) for k in d.index], fontsize=8)
     ax.set_xlabel("corridor trucks equipped after the incentive (%)", color=INK)
-    ax.set_title("(a) One input at a time (any fleet, no agreement)\ngray: low end, orange: high end",
+    ax.set_title("(a) One input at a time (any fleet, each truck acts for itself)\ngray: low end, orange: high end",
                  fontsize=9.5, color=INK, loc="left")
     if pr is not None:
         ax = axes[0, 1]

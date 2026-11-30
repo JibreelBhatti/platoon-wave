@@ -4,14 +4,16 @@ what a one-time incentive buys.
 Pipeline (H5-H9):
   1. Value tables. The matching simulation (matching.py) gives, for an equipped truck, its mean pair
      value, fuel saved and coupled share per corridor trip as a function of how dense equipped trucks
-     are. Two tables cover the three variants:
+     are. Two kinds of table cover the four variants (VARIANTS):
        coop      every truck may pair cooperatively with every other at density rho. This is
                  cross-fleet matching with a sharing agreement (V3) at the corridor's equipped share,
                  and also within-fleet matching (V1) at one fleet's own equipped share: the same
                  calculation, because a fleet's trucks always cooperate.
-       selfish   (V2) at density a, a share q of the equipped trucks belong to one fleet (they
-                 cooperate among themselves); every other truck is from a different fleet, so pairs
-                 with it form only if the follower alone gains.
+       cross     at density a, a share q of the equipped trucks belong to one fleet (they
+                 cooperate among themselves); every other truck is from a different fleet. Pairs
+                 across fleets follow one of two rules (matching.py): follower-only (the leader
+                 never slows; pessimistic bound) or selfish (each truck acts for itself, with no
+                 payments). Both are built from the same arrivals, so they differ only in the rule.
   2. Decisions. A truck's net benefit is N = drafting + smoothing - R. Drafting comes from the
      tables; smoothing is s M p g_s(a), where g_s(a) is Experiment B's private advantage at
      corridor adoption a. A large fleet equips all its corridor trucks or none (it captures its own
@@ -34,7 +36,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from .matching import PairEconomics, arrivals, build_value_table, greedy_match
+from .matching import COOPERATIVE, FOLLOWER_ONLY, SELFISH, PairEconomics, arrivals, build_value_table, greedy_match
 
 STATS = ("value", "fuel", "paired", "coupled")
 
@@ -52,20 +54,21 @@ class Corridor:
 
 
 def _pool_stats(rng, corridor: Corridor, table, density: float, own_share: Optional[float],
-                min_trucks: int, min_days: int, max_days: int) -> dict:
-    """Mean per-truck stats for one pool. own_share None: one fleet (all cooperate). Else selfish V2 pool."""
+                min_trucks: int, min_days: int, max_days: int, cross_rule: int = SELFISH) -> dict:
+    """Mean per-truck stats for one pool. own_share None: one fleet (all cooperate). Else a pool where a
+    share own_share is one fleet and every other truck is a fleet of its own, paired by cross_rule."""
     per_day = corridor.eligible_per_day * density
     days = int(np.clip(np.ceil(min_trucks / max(per_day, 1e-9)), min_days, max_days))
     t = arrivals(rng, per_day, days, corridor.hour_weights)
     n = len(t)
     h = rng.choice(len(corridor.headroom), size=n, p=np.asarray(corridor.headroom_probs) / sum(corridor.headroom_probs))
     if own_share is None:
-        fleet, cross_rule, own = np.zeros(n, int), 0, np.ones(n, bool)
+        fleet, rule, own = np.zeros(n, int), COOPERATIVE, np.ones(n, bool)
     else:
         own = rng.random(n) < own_share
         fleet = np.where(own, -1, np.arange(n))          # own fleet -1, everyone else a fleet of one
-        cross_rule = 1
-    m = greedy_match(t, fleet, h, table, cross_rule)
+        rule = cross_rule
+    m = greedy_match(t, fleet, h, table, rule)
     L = corridor.pe.corridor_m
     stats = {}
     for name, mask in (("own", own), ("other", ~own)):
@@ -80,17 +83,17 @@ def _pool_stats(rng, corridor: Corridor, table, density: float, own_share: Optio
 class Tables:
     densities: np.ndarray                    # coop table densities (with 0)
     coop: dict                               # stat -> array over densities
-    v2_densities: np.ndarray                 # selfish table densities (with 0)
+    v2_densities: np.ndarray                 # cross-fleet table densities (with 0)
     v2_q: np.ndarray                         # own-fleet shares
-    v2_own: dict                             # stat -> (n_a, n_q)
+    v2_own: dict                             # rule -> stat -> (n_a, n_q), for FOLLOWER_ONLY and SELFISH
     v2_other: dict
     meta: dict = field(default_factory=dict)
 
     def coop_at(self, stat: str, rho: float) -> float:
         return float(np.interp(rho, self.densities, self.coop[stat]))
 
-    def v2_at(self, group: str, stat: str, a: float, q: float) -> float:
-        arr = (self.v2_own if group == "own" else self.v2_other)[stat]
+    def v2_at(self, group: str, stat: str, a: float, q: float, rule: int = SELFISH) -> float:
+        arr = (self.v2_own if group == "own" else self.v2_other)[rule][stat]
         col = np.array([np.interp(a, self.v2_densities, arr[:, j]) for j in range(len(self.v2_q))])
         return float(np.interp(q, self.v2_q, col))
 
@@ -109,16 +112,19 @@ def build_tables(corridor: Corridor, seed, densities=None, v2_densities=None, v2
                          min_trucks, min_days, max_days)["own"]
         for s in STATS:
             coop[s][k] = st[s]
-    own = {s: np.zeros((len(v2_densities) + 1, len(v2_q))) for s in STATS}
-    other = {s: np.zeros((len(v2_densities) + 1, len(v2_q))) for s in STATS}
-    for i, a in enumerate(v2_densities, start=1):
-        for j, q in enumerate(v2_q):
-            st = _pool_stats(np.random.default_rng([*seed, 43, i, j]), corridor, table, a, q,
-                             min_trucks, min_days, max_days)
-            src_own = st["own"] if "own" in st else st["other"]      # q = 0: an own truck pairs like anyone else
-            src_other = st["other"] if "other" in st else st["own"]
-            for s in STATS:
-                own[s][i, j], other[s][i, j] = src_own[s], src_other[s]
+    own, other = {}, {}
+    for rule in (FOLLOWER_ONLY, SELFISH):
+        own[rule] = {s: np.zeros((len(v2_densities) + 1, len(v2_q))) for s in STATS}
+        other[rule] = {s: np.zeros((len(v2_densities) + 1, len(v2_q))) for s in STATS}
+        for i, a in enumerate(v2_densities, start=1):
+            for j, q in enumerate(v2_q):
+                # same seed for both rules: same trucks and headroom, only the rule differs
+                st = _pool_stats(np.random.default_rng([*seed, 43, i, j]), corridor, table, a, q,
+                                 min_trucks, min_days, max_days, cross_rule=rule)
+                src_own = st["own"] if "own" in st else st["other"]      # q = 0: an own truck pairs like anyone else
+                src_other = st["other"] if "other" in st else st["own"]
+                for s in STATS:
+                    own[rule][s][i, j], other[rule][s][i, j] = src_own[s], src_other[s]
     return Tables(np.r_[0.0, densities], coop, np.r_[0.0, v2_densities], v2_q, own, other,
                   meta={"max_gap_s": table.max_gap_s})
 
@@ -202,10 +208,10 @@ class State:
 
 
 class AdoptionModel:
-    """Fleet decisions and their consequences for one variant: 'within', 'cross_selfish', 'cross_coop'."""
+    """Fleet decisions and their consequences for one variant (a key of VARIANTS)."""
 
     def __init__(self, variant: str, tables: Tables, pop: Population, curves: Curves, money: Money):
-        if variant not in ("within", "cross_selfish", "cross_coop"):
+        if variant not in VARIANTS:
             raise ValueError(variant)
         self.variant, self.t, self.pop, self.c, self.m = variant, tables, pop, curves, money
 
@@ -216,14 +222,14 @@ class AdoptionModel:
             return self.t.coop_at(stat, f)
         if self.variant == "cross_coop":
             return self.t.coop_at(stat, a_with)
-        return self.t.v2_at("own", stat, a_with, min(1.0, f / max(a_with, 1e-12)))
+        return self.t.v2_at("own", stat, a_with, min(1.0, f / max(a_with, 1e-12)), CROSS_RULE[self.variant])
 
     def _small_stat(self, a: float, stat: str) -> float:
         if self.variant == "within":
             return 0.0
         if self.variant == "cross_coop":
             return self.t.coop_at(stat, a)
-        return self.t.v2_at("other", stat, a, 0.0)
+        return self.t.v2_at("other", stat, a, 0.0, CROSS_RULE[self.variant])
 
     # --- decisions -------------------------------------------------------------------------------
     def _required(self, rebate: float) -> float:
@@ -364,8 +370,11 @@ def setup_from_config(match=None, econ=None, hour_weights=None) -> tuple[Corrido
 # ---------------------------------------------------------------------------
 # Every variant for one set of inputs (s11_matching.py, s11b_sensitivity.py)
 # ---------------------------------------------------------------------------
-VARIANTS = {"within": "Own fleet only", "cross_selfish": "Any fleet, no agreement",
+VARIANTS = {"within": "Own fleet only",
+            "cross_follower": "Any fleet, follower catches up alone",
+            "cross_selfish": "Any fleet, each truck acts for itself",
             "cross_coop": "Any fleet, benefit shared"}
+CROSS_RULE = {"cross_follower": FOLLOWER_ONLY, "cross_selfish": SELFISH}   # rule for pairs across fleets
 BUSINESS_DAY = (1, 1, 1, 1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6, 5, 4, 3, 3, 2, 2, 2, 1, 1)  # [ASSUMED] hourly weights
 
 
