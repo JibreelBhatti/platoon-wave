@@ -31,12 +31,14 @@ Pipeline (H5-H9):
      counted against the no-policy path (later), so adoption that replacement brings anyway is not
      credited to the rebate.
   5. Accounting (separate from decisions): private drafting and smoothing fuel, the public CO2 from
-     Experiments A x B, incentive cost and cost per tonne.
+     Experiments A x B, incentive cost and cost per tonne, per truck-year.
+  6. Corridor totals (Block I): the same sources counted on the corridor itself, in tonnes a year,
+     and the kit cost below which adoption sustains itself (the target for a one-time programme).
 """
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Optional
 
@@ -379,6 +381,28 @@ class AdoptionModel:
                    cost_per_corridor_truck=self.rebate_cost(during, hi))
         return out
 
+    def kit_threshold(self, level: float = 0.5, start: str = "everyone", k_max: float = 10_000.0,
+                      iters: int = 30) -> float:
+        """Highest kit cost K at which adoption at replacement costs (no subsidy) reaches `level`.
+
+        start "everyone": adoption sustains itself once reached; "none": it also starts unaided.
+        Returns 0 if no K works and k_max if every K up to k_max does.
+        """
+        def reaches(k: float) -> bool:
+            m = AdoptionModel(self.variant, self.t, self.pop, self.c, replace(self.m, equipment=k))
+            st = m.everyone() if start == "everyone" else m.none()
+            return m.equilibrium(st, phase=REPLACEMENT).adoption(self.pop) >= level
+
+        if not reaches(0.0):
+            return 0.0
+        if reaches(k_max):
+            return k_max
+        lo, hi = 0.0, k_max
+        for _ in range(iters):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if reaches(mid) else (lo, mid)
+        return lo
+
     # --- accounting (never used in decisions) --------------------------------------------------
     def co2_per_corridor_truck(self, st: State) -> dict:
         """Annual tonnes CO2 saved per eligible corridor truck (equipped or not), by source."""
@@ -401,6 +425,61 @@ class AdoptionModel:
             public += w * s * m.annual_miles * self.c.public(a) * absorbers
         return {"drafting_t": draft / 1000, "smoothing_t": smooth / 1000, "public_t": public / 1000,
                 "total_t": (draft + smooth + public) / 1000, "adoption": a}
+
+
+# ---------------------------------------------------------------------------
+# 6. Corridor totals (Block I): CO2 saved on the corridor itself, not per truck-year
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Traffic:
+    """Traffic on the study corridor, for totals. Trucks are assumed spread evenly over the day."""
+    trucks_per_dir_day: float             # all combination trucks, one direction
+    platoonable_share: float              # psi: share of corridor trips on which a truck could platoon
+    corridor_mi: float
+    congested_mi: float                   # miles with stop-and-go waves during the peak
+    peak_share: float                     # share of a day's trucks that meet the peak (peak hours / 24)
+    congestion_days: float                # days a year with the peak (weekdays)
+    gal_per_mi_cruise: float              # truck fuel at cruise, for the corridor's total truck CO2
+
+    @property
+    def congested_truck_mi_yr(self) -> float:
+        return 2 * self.congestion_days * self.trucks_per_dir_day * self.peak_share * self.congested_mi
+
+    @property
+    def eligible_trips_yr(self) -> float:
+        return 2 * 365 * self.trucks_per_dir_day * self.platoonable_share
+
+
+def corridor_totals(model: AdoptionModel, st: State, traffic: Traffic) -> dict:
+    """Tonnes of CO2 a year saved on the corridor, by source, and as a share of its truck CO2.
+
+    drafting   every eligible corridor trip of an equipped truck saves the table's fuel per trip
+    own        every equipped truck in the peak saves Experiment B's private smoothing advantage
+    public     every absorbing truck-mile in the peak saves Experiment A's public saving, scaled by
+               Experiment B's diminishing returns. Only the leader of a coupled pair absorbs, and only
+               platoon-eligible trips pair, so a share psi * paired * u_cong / 2 do not absorb.
+    Equipped trucks are a share a of all corridor trucks (the same carriers drive every trip).
+    """
+    m, pop, a = model.m, model.pop, st.adoption(model.pop)
+    fuel_trip = paired = 0.0                                          # adoption-weighted over equipped trucks
+    for i, w in enumerate(np.asarray(pop.large_shares) * st.large):
+        if w > 0:
+            fuel_trip += w * model._large_stat(i, a, "fuel")
+            paired += w * model._large_stat(i, a, "paired")
+    w_small = float(np.dot(pop.type_weights, st.small))
+    if w_small > 0:
+        fuel_trip += w_small * model._small_stat(a, "fuel")
+        paired += w_small * model._small_stat(a, "paired")
+    paired = paired / a if a > 0 else 0.0
+    draft_kg = traffic.eligible_trips_yr * fuel_trip * m.kg_per_gal
+    equipped_cong_mi = a * traffic.congested_truck_mi_yr
+    own_kg = equipped_cong_mi * model.c.gs(a) * m.kg_per_gal
+    absorbing_mi = equipped_cong_mi * (1.0 - 0.5 * traffic.platoonable_share * paired * m.u_cong)
+    public_kg = absorbing_mi * model.c.public(a)
+    truck_kg = 2 * 365 * traffic.trucks_per_dir_day * traffic.corridor_mi * traffic.gal_per_mi_cruise * m.kg_per_gal
+    total = draft_kg + own_kg + public_kg
+    return {"drafting_t": draft_kg / 1000, "own_t": own_kg / 1000, "public_t": public_kg / 1000,
+            "total_t": total / 1000, "share_of_truck_co2": total / truck_kg, "truck_co2_t": truck_kg / 1000}
 
 
 # ---------------------------------------------------------------------------
@@ -441,6 +520,16 @@ def setup_from_config(match=None, econ=None, hour_weights=None) -> tuple[Corrido
     return corridor, pop, money
 
 
+def traffic_from_config(match=None, econ=None) -> Traffic:
+    """Corridor traffic for the totals, from config.MATCH and config.ECON."""
+    from . import config
+
+    mt = match if match is not None else config.MATCH
+    e = econ if econ is not None else config.ECON
+    return Traffic(mt.trucks_per_dir_day, mt.platoonable_share, mt.corridor_mi, mt.congested_mi,
+                   mt.peak_hours / 24.0, mt.congestion_days_per_yr, 1.0 / e.fuel_economy_mpg)
+
+
 # ---------------------------------------------------------------------------
 # Every variant for one set of inputs (s11_matching.py, s11b_sensitivity.py)
 # ---------------------------------------------------------------------------
@@ -465,6 +554,7 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
 
     mt = match if match is not None else config.MATCH
     corridor, pop, money = setup_from_config(mt, econ, BUSINESS_DAY if peaked else None)
+    traffic = traffic_from_config(mt, econ)
     base = curves_from_tables(pd.read_csv(config.TABLES / b_file),
                               pd.read_csv(config.TABLES / "s9c_reach_cumulative_noise0.2.csv"),
                               money.kg_per_gal, mt.reach_depth)
@@ -485,6 +575,8 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
         co2_final = model.co2_per_corridor_truck(inc["final"])
         extra_t = (co2_final["total_t"] - co2_later["total_t"]) * money.life_yr
         cost = inc["cost_per_corridor_truck"]
+        corr = {lab: corridor_totals(model, inc[key], traffic)
+                for lab, key in (("today", "low"), ("later", "later"), ("after", "final"))}
         rows.append({"variant": v, "a_low": inc["a_low"], "a_low_later": inc["a_low_later"],
                      "a_high": inc["a_high"], "tipping": inc["tipping"],
                      "rebate_usd": inc["rebate"], "rebate_share_of_K": inc["rebate"] / money.equipment,
@@ -496,8 +588,15 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
                      "co2_after_public": co2_final["public_t"],
                      "extra_t_per_truck_life": extra_t,
                      "usd_per_tonne": cost / extra_t if extra_t > 0 and cost > 0 and np.isfinite(cost) else np.nan,
+                     **{f"corridor_kt_{lab}": c["total_t"] / 1000 for lab, c in corr.items()},
+                     **{f"corridor_kt_after_{k[:-2]}": corr["after"][k] / 1000
+                        for k in ("drafting_t", "own_t", "public_t")},
+                     "corridor_share_of_truck_co2_after": corr["after"]["share_of_truck_co2"],
+                     "corridor_truck_co2_kt": corr["after"]["truck_co2_t"] / 1000,
+                     "kit_threshold_sustain": model.kit_threshold(start="everyone"),
+                     "kit_threshold_start": model.kit_threshold(start="none"),
                      "large_fleets_equipped_low": int(inc["low"].large.sum()),
                      "large_fleets_equipped_after": int(inc["final"].large.sum())})
         models[v], finals[v] = model, inc["final"]
     return pd.DataFrame(rows), {"tables": tables, "models": models, "finals": finals, "pop": pop, "money": money,
-                                "curves": curves}
+                                "curves": curves, "traffic": traffic}

@@ -146,3 +146,49 @@ def test_rebate_paid_to_each_truck_is_capped_at_its_own_cost():
     st = m.everyone()
     # large fleet 5% and modern half of the rest capped at $1,050; older half gets the full $2,000
     assert m.rebate_cost(st, 2_000) == pytest.approx(0.05 * 1_050 + 0.475 * 1_050 + 0.475 * 2_000)
+
+
+
+def toy_traffic(**kw):
+    from platoonwave.adoption import Traffic
+    base = dict(trucks_per_dir_day=4_000.0, platoonable_share=0.5, corridor_mi=100.0, congested_mi=20.0,
+                peak_share=0.25, congestion_days=250.0, gal_per_mi_cruise=1 / 7)
+    base.update(kw)
+    return Traffic(**base)
+
+
+def test_corridor_totals_match_a_hand_calculation():
+    """Everyone equipped; 0.5 gal saved per trip, half the trucks paired, flat smoothing and public curves."""
+    from platoonwave.adoption import corridor_totals
+    t = toy_tables(lambda x: 0.0)
+    t.coop["fuel"][:] = 0.5
+    t.coop["paired"][:] = 0.5
+    m = AdoptionModel("cross_coop", t, POP, flat_curves(0.01), MONEY)
+    tr = toy_traffic()
+    out = corridor_totals(m, m.everyone(), tr)
+    trips = 2 * 365 * 4_000 * 0.5
+    cong = 2 * 250 * 4_000 * 0.25 * 20
+    assert out["drafting_t"] == pytest.approx(trips * 0.5 * 10.21 / 1000)
+    assert out["own_t"] == pytest.approx(cong * 0.01 * 10.21 / 1000)
+    assert out["public_t"] == pytest.approx(cong * (1 - 0.5 * 0.5 * 0.5 * 0.267) * 2.65 / 1000)
+    assert out["total_t"] == pytest.approx(out["drafting_t"] + out["own_t"] + out["public_t"])
+    truck_t = 2 * 365 * 4_000 * 100 / 7 * 10.21 / 1000
+    assert out["share_of_truck_co2"] == pytest.approx(out["total_t"] / truck_t)
+
+
+def test_corridor_totals_are_zero_with_no_adoption():
+    from platoonwave.adoption import corridor_totals
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 1.0), POP, flat_curves(0.01), MONEY)
+    assert corridor_totals(m, m.none(), toy_traffic())["total_t"] == 0.0
+
+
+def test_kit_threshold_is_payback_times_net_benefit():
+    """Smoothing only, no partner effect: a truck nets N = s M p g_s - R, so adoption reaches 50% exactly
+    when K <= P x N at the congested share s that splits the trucks in half."""
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), POP, flat_curves(0.01), MONEY)
+    large = sum(POP.large_shares)                           # large fleets have s = 0.10, below s_needed
+    s_needed = 0.25 - (0.5 / (1 - large)) * 0.20           # small-carrier s at which half of all trucks equip
+    n = s_needed * MONEY.annual_miles * MONEY.price * 0.01 - MONEY.recurring
+    assert n > 0
+    assert m.kit_threshold(level=0.5) == pytest.approx(MONEY.payback_yr * n, rel=1e-3)
+    assert m.kit_threshold(level=0.5, start="none") == pytest.approx(MONEY.payback_yr * n, rel=1e-3)

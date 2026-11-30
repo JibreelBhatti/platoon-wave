@@ -290,6 +290,7 @@ class Matching:
     u_cong: float = 0.267                    # coupling uptime in congestion, absorbing lead  [SIM s8]
     congested_mi: float = 35.4               # Nashville SMART 28 mi + Chattanooga bottleneck 7.4 mi  [SRC tdot_smart, tdot_bottleneck2022]
     peak_hours: float = 4.0                  # congested hours a day, per direction  [ASSUMED, WaveX 6-10 am]
+    congestion_days_per_yr: float = 260.0    # days with the peak: weekdays  [ASSUMED; WaveX is a weekday]
     reach_depth: int = 100                   # vehicles counted in Experiment A's public saving  [DECIDE, Sec. 9]
     min_trucks: int = 20_000                 # trucks simulated per table point (precision)
     # Carriers outside the large fleets (Sec. 10). Owner-operators run old trucks and want fast payback.
@@ -326,4 +327,5 @@ MATCH_RANGES = MappingProxyType({
     # uncertainty in the kit and in fleets' payback rule (not carrier differences: those are modelled)
     "kit_cost": (525.0, 2_100.0),            # V2V retrofit alone ~$450-550/truck [SRC usdot_v2v_retrofit] .. 2x NACFE [ASSUMED]
     "payback_fleet_yr": (1.0, 2.0),          # [ASSUMED] around the 18-month fleet mean
+    "congestion_days_per_yr": (200.0, 365.0),  # [ASSUMED] fewer peak days .. every day (accounting only)
 })

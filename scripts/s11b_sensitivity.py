@@ -25,6 +25,7 @@ Inputs varied (ranges in config.MATCH_RANGES, config.ECON_RANGES, and below):
     matching   corridor_mi, truck_share, platoonable_share, lead_slow_max_mph, p_no_headroom,
                time_cost_per_h, follower_share, large_share_scale, u_cong
     carriers   owner_operator_share, oo_older_share, fleet_older_share, payback_oo_yr
+    accounting congestion_days_per_yr (corridor totals only)
     economics  kit_cost, payback_fleet_yr (uncertainty in the kit and the fleet rule; carrier
                differences are modelled, not drawn), savings_coupled, congested_share, fuel_cost_per_mi
     results    gs_scale (Experiment B's private advantage: noise 0.1 run is about x1.34),
@@ -62,10 +63,11 @@ LABELS = {"corridor_mi": "shared corridor distance", "truck_share": "truck share
           "kit_cost": "platooning kit cost K", "payback_fleet_yr": "payback fleets require",
           "owner_operator_share": "owner-operators' share of trucks", "oo_older_share": "owner-operators' older trucks",
           "fleet_older_share": "fleets' older trucks", "payback_oo_yr": "payback owner-operators require",
-          "fuel_cost_per_mi": "fuel price",
+          "fuel_cost_per_mi": "fuel price", "congestion_days_per_yr": "days a year with the peak",
           "congested_share": "large fleets' congested share s", "gs_scale": "smoothing saving (Exp. B)",
           "public_scale": "public saving (Exp. A)"}
-OUTPUTS = ("a_low", "a_low_later", "a_after", "rebate_usd", "usd_per_tonne", "extra_t_per_truck_life")
+OUTPUTS = ("a_low", "a_low_later", "a_after", "rebate_usd", "usd_per_tonne", "extra_t_per_truck_life",
+           "corridor_kt_after", "kit_threshold_sustain")
 HIGH = 0.5                                         # adoption counted as "ends high"
 INK, INK_2, BLUE, ORANGE = "#222222", "#6b6b6b", "#257de0", "#f47230"
 
@@ -79,7 +81,8 @@ def base_values() -> dict:
             "fleet_older_share": m.fleet_older_share, "payback_oo_yr": m.payback_oo_yr,
             "kit_cost": e.equipment_cost, "payback_fleet_yr": e.payback_required_yr,
             "savings_coupled": e.savings_coupled, "congested_share": e.congested_share,
-            "fuel_cost_per_mi": e.fuel_cost_per_mi, "gs_scale": 1.0, "public_scale": 1.0}
+            "fuel_cost_per_mi": e.fuel_cost_per_mi, "congestion_days_per_yr": m.congestion_days_per_yr,
+            "gs_scale": 1.0, "public_scale": 1.0}
 
 
 def configs(x: dict):
@@ -95,7 +98,7 @@ def configs(x: dict):
                     follower_share=x["follower_share"], large_share_range=(lo * scale, hi * scale),
                     u_cong=x["u_cong"], owner_operator_share=x["owner_operator_share"],
                     oo_older_share=x["oo_older_share"], fleet_older_share=x["fleet_older_share"],
-                    payback_oo_yr=x["payback_oo_yr"])
+                    payback_oo_yr=x["payback_oo_yr"], congestion_days_per_yr=x["congestion_days_per_yr"])
     econ = replace(config.ECON, savings_coupled=x["savings_coupled"], equipment_cost=x["kit_cost"],
                    payback_required_yr=x["payback_fleet_yr"], congested_share=x["congested_share"],
                    fuel_cost_per_mi=x["fuel_cost_per_mi"])

@@ -27,6 +27,8 @@ Outputs: results/tables/s11_matching_tables.csv   value of an equipped truck vs 
          results/tables/s11_matching_summary.csv  one row per variant
          results/figures/s11_matching.png
          results/figures/s11_threshold.png        which carriers platooning can pay for (cost vs payback)
+The summary also carries corridor totals (CO2 saved on the corridor itself, kt a year, by source, today,
+with no policy later, and in the long run) and the kit-cost thresholds (adoption.py, Block I).
 """
 from __future__ import annotations
 
@@ -169,6 +171,13 @@ def main() -> None:
                     "large_fleets_equipped_after"]]
     with pd.option_context("display.width", 220):
         print(show.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    corr = summary[["variant", "corridor_kt_today", "corridor_kt_after", "corridor_kt_after_drafting",
+                    "corridor_kt_after_own", "corridor_kt_after_public", "corridor_share_of_truck_co2_after",
+                    "kit_threshold_sustain", "kit_threshold_start"]]
+    print(f"\non the corridor (kt CO2 a year; its trucks emit {summary['corridor_truck_co2_kt'].iloc[0]:,.0f} kt), "
+          "and the kit cost K below which >= 50% of trucks equip unaided:")
+    with pd.option_context("display.width", 220):
+        print(corr.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     pop = extras["pop"]
     print("\nlong run, share of each kind of truck equipped:")
     names = [f"{s.name}{', older' if older else ''}" for s in pop.segments
