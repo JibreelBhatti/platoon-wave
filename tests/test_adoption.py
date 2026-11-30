@@ -1,0 +1,90 @@
+"""Tests for adoption.py: tables, decisions, equilibria, incentive and accounting."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from platoonwave.adoption import (
+    AdoptionModel, Corridor, Curves, Money, Population, Tables, build_tables, curves_from_tables,
+)
+from platoonwave.matching import MILE, PairEconomics
+
+MPH = 0.44704
+V = 65 * MPH
+MONEY = Money(annual_miles=110_000, platoonable_share=0.557, corridor_mi=133, price=3.37, recurring=300,
+              equipment=1_050, payback_yr=1.5, life_yr=5, kg_per_gal=10.21, u_cong=0.267)
+POP = Population(large_shares=(0.05, 0.02, 0.01), s_large=0.10, s_small=(0.05, 0.25))
+
+
+def corridor(lam=2_500.0):
+    pe = PairEconomics(v=V, corridor_m=133 * MILE, gal_per_mi=lambda v: 0.08 + 0.063 * (v / V) ** 2,
+                       price=3.37, time_cost_per_s=85 / 3600, delta_lead=0.03, delta_follow=0.075,
+                       lead_slow_max=5 * MPH)
+    return Corridor(pe, (0.0, 3 * MPH, 5 * MPH), (0.23, 0.26, 0.51), lam)
+
+
+def toy_tables(value_per_trip):
+    """Tables where the drafting value per trip is value_per_trip(density), same for every variant."""
+    d = np.r_[0.0, np.geomspace(1e-3, 1, 16)]
+    coop = {"value": np.array([value_per_trip(x) for x in d]), "fuel": np.zeros(len(d)),
+            "paired": np.zeros(len(d)), "coupled": np.zeros(len(d))}
+    v2d, q = np.r_[0.0, 0.5, 1.0], np.array([0.0, 1.0])
+    grid = {k: np.zeros((3, 2)) for k in coop}
+    return Tables(d, coop, v2d, q, grid, {k: v.copy() for k, v in grid.items()})
+
+
+def flat_curves(gs):
+    return Curves(np.array([0.0, 1.0]), np.array([gs, gs]), np.array([1.0, 1.0]), 2.65)
+
+
+def test_tables_are_reproducible_and_density_helps():
+    c = corridor()
+    a = build_tables(c, seed=[1], densities=(0.01, 0.1, 0.5, 1.0), v2_densities=(0.5,), v2_q=(0.0, 1.0),
+                     min_trucks=4_000)
+    b = build_tables(c, seed=[1], densities=(0.01, 0.1, 0.5, 1.0), v2_densities=(0.5,), v2_q=(0.0, 1.0),
+                     min_trucks=4_000)
+    np.testing.assert_array_equal(a.coop["value"], b.coop["value"])
+    assert a.coop["paired"][0] == 0 and np.all(np.diff(a.coop["paired"]) > 0)     # more trucks, more partners
+    # V2 with every truck in one fleet is the cooperative pool
+    assert a.v2_own["paired"][1, 1] == pytest.approx(np.interp(0.5, a.densities, a.coop["paired"]), abs=0.03)
+
+
+def test_no_tipping_when_smoothing_alone_pays_everyone():
+    # g_s = 0.1: smoothing alone is worth s x $37,070 a year, so even s = 0.05 clears the $1,000 needed
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 0.0), POP, flat_curves(0.1), MONEY)
+    inc = m.incentive()
+    assert not inc["tipping"] and inc["a_low"] == pytest.approx(1.0)
+
+
+def test_partner_effect_creates_a_tipping_point_and_the_rebate_is_minimal():
+    # drafting worth up to ~$30 a trip at full density; smoothing alone too small to pay
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 30.0 * x), POP, flat_curves(0.002), MONEY)
+    inc = m.incentive()
+    assert inc["tipping"] and inc["a_low"] < 0.05 and inc["a_high"] > 0.9
+    assert 0 < inc["rebate"] <= 1
+    during = m.equilibrium(m.none(), rebate=inc["rebate"] - 0.02)          # a little less: falls back
+    assert m.equilibrium(during).adoption(POP) < inc["a_high"] - 0.01
+
+
+def test_within_fleet_ignores_other_fleets():
+    m = AdoptionModel("within", toy_tables(lambda x: 30.0 * x), POP, flat_curves(0.0), MONEY)
+    assert m.net_large(0, 1.0) == m.net_large(0, 0.05)                    # only the fleet's own density counts
+    assert m.small_share_adopting(1.0, 0.0) == 0.0                         # small carriers cannot self-match
+
+
+def test_nobody_equipped_saves_nothing():
+    m = AdoptionModel("cross_coop", toy_tables(lambda x: 30.0 * x), POP, flat_curves(0.01), MONEY)
+    assert m.co2_per_corridor_truck(m.none())["total_t"] == 0.0
+
+
+def test_curves_reproduce_experiment_b_by_hand():
+    """Deterministic s10 run: private advantage 0.0155 gal/mi at 5%, 0.0082 at 50%; value 0.71 of the first."""
+    s10 = pd.DataFrame({"share": [0.05, 0.1, 0.25, 0.3, 0.5, 1.0],
+                        "n_absorbing": [1.415, 3.145, 7.825, 9.465, 15.255, 30.45],
+                        "kg_abs": [0.296, 0.750, 2.809, 3.744, 7.496, 18.800],
+                        "kg_other": [1.472, 2.879, 5.430, 5.935, 6.195, 0.0],
+                        "kg_per_absorber": [1.528, 1.409, 1.280, 1.242, 1.087, 0.746]})
+    s9c = pd.DataFrame({"depth": [10, 100], "kg_per_platoon_mi": [0.61, 2.65]})
+    c = curves_from_tables(s10, s9c, kg_per_gal=10.21)
+    assert c.gs(0.05) == pytest.approx(0.0155, abs=2e-4) and c.gs(0.5) == pytest.approx(0.0082, abs=2e-4)
+    assert c.gs(1.0) == c.gs(0.5)                                          # held at full adoption
+    assert c.public(0.5) == pytest.approx(2.65 * 1.087 / 1.528)

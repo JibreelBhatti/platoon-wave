@@ -267,3 +267,48 @@ def require_decided(group) -> None:
         raise ValueError(
             f"{type(group).__name__} still has undecided values: {', '.join(missing)}"
         )
+
+# ---------------------------------------------------------------------------
+# Block H: partner matching and adoption (paper Sec. 10)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Matching:
+    """Inputs to the matching and adoption model (s11_matching.py). Symbols in brackets."""
+    corridor_mi: float = 133.0               # [L] I-24, exit 52 (I-40, Nashville) to I-75 (Chattanooga)  [SRC tdot_ramps, interstate_guide]
+    vehicles_per_day: float = 35_740.0       # two-way AADT, I-24 exits 143-152, 2017  [SRC aaroads_i24, citing TDOT]
+    truck_share: float = 0.25                # combination trucks; FHWA rural interstates 18%, I-24 (IL/KY) 28.7%  [SRC fhwa_tc3, mafc_i24]
+    platoonable_share: float = 0.557         # [psi] share of miles suitable for platooning  [SRC lammert2018]
+    lead_slow_max_mph: float = 5.0           # [dv_L,max] lead truck's largest slow-down  [ASSUMED; Liang et al. 2016 allow 10 km/h]
+    headroom_mph: tuple = (0.0, 3.0, 5.0)    # how much faster than 65 mph a follower can go (TN limit 70)  [SRC fhwa_fff2013]
+    headroom_probs: tuple = (0.23, 0.26, 0.51)  # governed <=65 / 66-70 / >70 or none  [SRC ccj2022]
+    time_cost_per_h: float = 85.0            # [c_h] ATRI 2025 non-fuel $1.854/mi x 45.7 mph (ATRI's own $/h conversion)  [SRC atri2026]
+    follower_time_value_per_h: float = 0.0   # credit for the follower's earlier arrival  [DECIDE: none, see matching.py]
+    follower_share: float = 7.5 / 10.5       # [phi_F] follower's share of the pair saving: NACFE 7.5% vs 3%  [SRC nacfe2016]
+    n_large_fleets: int = 10                 # fleets large enough to find partners among their own trucks  [ASSUMED]
+    large_share_range: tuple = (0.0025, 0.05)  # their shares of corridor trucks, log-spaced  [ASSUMED; top fleets ~0.6% nationally, ttnews2025]
+    s_small_range: tuple = (0.05, 0.25)      # [s] congested share among small carriers  [ASSUMED, = ECON_RANGES]
+    u_cong: float = 0.267                    # coupling uptime in congestion, absorbing lead  [SIM s8]
+    congested_mi: float = 35.4               # Nashville SMART 28 mi + Chattanooga bottleneck 7.4 mi  [SRC tdot_smart, tdot_bottleneck2022]
+    peak_hours: float = 4.0                  # congested hours a day, per direction  [ASSUMED, WaveX 6-10 am]
+    reach_depth: int = 100                   # vehicles counted in Experiment A's public saving  [DECIDE, Sec. 9]
+    min_trucks: int = 20_000                 # trucks simulated per table point (precision)
+
+    @property
+    def trucks_per_dir_day(self) -> float:
+        return self.vehicles_per_day * self.truck_share / 2
+
+
+MATCH = Matching()
+
+# (low, high) for the sensitivity runs (s11b). Read-only.
+MATCH_RANGES = MappingProxyType({
+    "corridor_mi": (60.0, 133.0),            # shorter shared distance: trucks entering or leaving midway
+    "truck_share": (0.18, 0.29),             # FHWA national rural .. I-24 IL/KY
+    "platoonable_share": (0.40, 0.70),       # around NREL's 0.557
+    "lead_slow_max_mph": (2.0, 10.0),
+    "p_no_headroom": (0.23, 0.85),           # share of followers that cannot speed up: CCJ poll .. ATRI large fleets
+    "time_cost_per_h": (60.0, 120.0),
+    "follower_share": (0.5, 0.75),           # NREL 2.7-5.3% lead vs 2.8-9.7% follower
+    "large_share_scale": (0.5, 2.0),         # multiplies every large fleet's share
+    "u_cong": (0.15, 0.31),                  # s8 speed bands
+})
