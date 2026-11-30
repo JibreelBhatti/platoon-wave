@@ -5,7 +5,7 @@ import pytest
 from platoonwave.config import ECON, V_REF
 from platoonwave.energy import (
     CAR_ENERGY, CAR_ENERGY_AFFINE, MILE, TRUCK_ENERGY, TRUCK_ENERGY_AFFINE, acceleration, affine, calibrate_beta,
-    factorial, trip_energy, wheel_power, G,
+    factorial, trip_energy, steady_gal_per_mile, wheel_power, G,
 )
 
 
@@ -102,3 +102,9 @@ def test_affine_shrinks_percentage_saving_from_smoothing():
 def test_affine_rejects_idle_above_highway_rate():
     with pytest.raises(ValueError):
         affine(TRUCK_ENERGY, 50.0)
+
+def test_steady_gal_per_mile_matches_mpg_scale():
+    gpm = steady_gal_per_mile(TRUCK_ENERGY, V_REF)
+    e = trip_energy(np.full(500, V_REF), np.zeros(500), 0.2, TRUCK_ENERGY)
+    assert gpm == pytest.approx(e["gallons"] / e["miles"])
+    assert steady_gal_per_mile(TRUCK_ENERGY_AFFINE, 2.0) > steady_gal_per_mile(TRUCK_ENERGY, 2.0)   # idle fuel at crawl

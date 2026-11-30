@@ -10,6 +10,7 @@ import pytest
 
 from platoonwave.idm import IDMParams, equilibrium_gap
 from platoonwave.microsim import (
+    OUNoise,
     Perturbation,
     simulate_ring,
     simulate_string,
@@ -143,3 +144,52 @@ def test_mixed_vehicle_types_start_at_their_own_equilibrium_gaps():
     expected = [float(equilibrium_gap(20.0, p)) for p in params]
     assert np.allclose(gaps0, expected)
     assert res.v.min() >= 0
+
+
+# --- Open-road string: driver noise ----------------------------------------------------
+
+def _wavy_leader(t_end=600.0):
+    t = np.arange(0.0, t_end, 0.5)
+    v = 12.0 + 4.0 * np.sin(2 * np.pi * t / 300.0)
+    return t, np.r_[0.0, np.cumsum(0.5 * (v[1:] + v[:-1]) * 0.5)]
+
+
+def test_ou_noise_has_the_requested_spread_and_memory():
+    dt, tau, sigma, n = 0.2, 2.0, 0.3, 200_000
+    noise = OUNoise(1, sigma, tau, dt, np.random.default_rng(0))
+    z = np.array([noise.step()[0] for _ in range(n)])
+    assert z.std() == pytest.approx(sigma, rel=0.05)
+    lag = int(tau / dt)                              # autocorrelation after tau is 1/e
+    assert np.corrcoef(z[:-lag], z[lag:])[0, 1] == pytest.approx(np.exp(-1), abs=0.03)
+
+
+def test_zero_noise_is_the_deterministic_model():
+    truck = IDMParams(T=2.0, a=0.4, length=20.0)
+    t, x = _wavy_leader()
+    mix = [P, truck, P, P, truck]
+    a = simulate_string(t, x, mix, dt=0.2)
+    b = simulate_string(t, x, mix, dt=0.2, accel_noise=0.0, rng=np.random.default_rng(1))
+    np.testing.assert_array_equal(a.x, b.x)
+
+
+def test_noise_is_reproducible_and_changes_the_trajectories():
+    t, x = _wavy_leader()
+    a = simulate_string(t, x, [P] * 5, dt=0.2, accel_noise=0.2, rng=np.random.default_rng(3))
+    b = simulate_string(t, x, [P] * 5, dt=0.2, accel_noise=0.2, rng=np.random.default_rng(3))
+    c = simulate_string(t, x, [P] * 5, dt=0.2)
+    np.testing.assert_array_equal(a.x, b.x)
+    assert np.abs(a.x[-1, 1:] - c.x[-1, 1:]).max() > 0.1
+
+
+def test_noise_needs_an_rng():
+    t, x = _wavy_leader(60.0)
+    with pytest.raises(ValueError):
+        simulate_string(t, x, [P], dt=0.2, accel_noise=0.2)
+
+
+def test_controlled_vehicles_ignore_the_noise():
+    t, x = _wavy_leader(120.0)
+    hold = {1: lambda i, v, gap, v_lead, t: 0.0}     # vehicle 1 keeps its speed exactly
+    res = simulate_string(t, x, [P, P], dt=0.2, controllers=hold,
+                          accel_noise=0.5, rng=np.random.default_rng(4))
+    assert np.all(res.a[:, 2] == 0.0)

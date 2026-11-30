@@ -80,6 +80,10 @@ def trip_energy(v, a, dt: float, veh: VehicleEnergy, beta=0.0) -> dict:
         "gal_per_100mi": 100 * gallons / miles if miles > 0 else np.nan,
     }
 
+def steady_gal_per_mile(veh: VehicleEnergy, v: float) -> float:
+    """Fuel per mile at constant speed v (m/s > 0)."""
+    e = trip_energy(np.full(10, float(v)), np.zeros(10), 1.0, veh)
+    return e["gallons"] / e["miles"]
 
 def affine(veh: VehicleEnergy, idle_gal_per_h: float, v_ref: float = V_REF) -> VehicleEnergy:
     """Affine version of a proportional model, with the same fuel use at a steady v_ref.

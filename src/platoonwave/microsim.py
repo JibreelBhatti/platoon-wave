@@ -44,20 +44,49 @@ class Perturbation:
     decel: float = 1.0
 
 
-def _accelerations(v, gap, dv, params: Sequence[IDMParams]) -> np.ndarray:
-    """IDM accelerations for vehicles that may have different parameters.
-
-    Vehicles sharing an IDMParams object are evaluated together, so a mix of
-    cars and trucks still costs only one vectorized call per vehicle type.
-    """
-    acc = np.empty(len(params))
+def _group_indices(params: Sequence[IDMParams]) -> list[tuple[IDMParams, np.ndarray]]:
+    """Indices of the vehicles that share each parameter set. Computed once per simulation."""
     groups: dict[IDMParams, list[int]] = {}
     for i, p in enumerate(params):
         groups.setdefault(p, []).append(i)
-    for p, idx in groups.items():
-        idx = np.asarray(idx)
+    return [(p, np.asarray(idx)) for p, idx in groups.items()]
+
+
+def _accelerations(v, gap, dv, groups: list[tuple[IDMParams, np.ndarray]], n: int) -> np.ndarray:
+    """IDM accelerations for n vehicles that may have different parameters.
+
+    Vehicles sharing an IDMParams object are evaluated together (groups from
+    _group_indices), so a mix of cars and trucks still costs only one
+    vectorized call per vehicle type.
+    """
+    acc = np.empty(n)
+    for p, idx in groups:
         acc[idx] = idm_accel(v[idx], gap[idx], dv[idx], p)
     return acc
+
+
+class OUNoise:
+    """Ornstein-Uhlenbeck acceleration noise for n vehicles, one independent process each.
+
+    sigma  stationary standard deviation (m/s^2)
+    tau    correlation time (s): the noise forgets itself over about tau
+    The exact discretization makes the statistics independent of dt, and the
+    process starts in its stationary distribution, so there is no warm-up.
+    """
+
+    def __init__(self, n: int, sigma: float, tau: float, dt: float, rng: np.random.Generator):
+        if sigma < 0 or tau <= 0:
+            raise ValueError("need sigma >= 0 and tau > 0")
+        self.decay = float(np.exp(-dt / tau))
+        self.kick = sigma * float(np.sqrt(1.0 - self.decay**2))
+        self.rng = rng
+        self.value = sigma * rng.standard_normal(n)
+
+    def step(self) -> np.ndarray:
+        """Return the current noise and advance one time step."""
+        out = self.value
+        self.value = self.decay * out + self.kick * self.rng.standard_normal(len(out))
+        return out
 
 
 def _apply_overrides(acc, v, gap, v_lead, t, controllers, perturb):
@@ -105,6 +134,7 @@ def simulate_ring(
         v_init = equilibrium_speed(ring_length / n - params[0].length, params[0])
     v = np.full(n, float(v_init))
     leader = np.roll(np.arange(n), -1)
+    groups = _group_indices(params)
 
     steps = int(round(t_end / dt))
     rec_t, rec_x, rec_v, rec_a = [], [], [], []
@@ -113,7 +143,7 @@ def simulate_ring(
         lead_x = np.r_[x[1:], x[0] + ring_length]
         gap = lead_x - x - lengths[leader]
         v_lead = v[leader]
-        acc = _accelerations(v, gap, v - v_lead, params)
+        acc = _accelerations(v, gap, v - v_lead, groups, n)
         acc = _apply_overrides(acc, v, gap, v_lead, t, controllers, perturb)
         if k % record_every == 0:
             rec_t.append(t)
@@ -133,12 +163,19 @@ def simulate_string(
     dt: float = 0.1,
     controllers: Optional[dict[int, Controller]] = None,
     record_every: int = 1,
+    accel_noise: float = 0.0,
+    noise_tau: float = 2.0,
+    rng: Optional[np.random.Generator] = None,
 ) -> SimResult:
     """Followers 1..N react to a prescribed lead-vehicle trajectory on an open road.
 
     lead_t, lead_x  the leader's times (s) and positions (m), interpolated onto
                     the simulation clock. The leader's speed is the numerical
                     derivative of its interpolated position.
+    accel_noise     standard deviation (m/s^2) of Ornstein-Uhlenbeck noise added to
+                    every follower's IDM acceleration (0 = deterministic). Vehicles
+                    with a controller ignore it. Needs rng.
+    noise_tau       correlation time of that noise (s).
     Followers start at the leader's initial speed, each at its equilibrium gap.
     Returned arrays include the leader as column 0.
     """
@@ -157,12 +194,21 @@ def simulate_string(
         x[i] = front - lengths_ahead[i] - float(equilibrium_gap(min(v[i], 0.9 * p.v0), p))
         front = x[i]
 
+    groups = _group_indices(params)
+    noise = None
+    if accel_noise > 0.0:
+        if rng is None:
+            raise ValueError("accel_noise > 0 needs an rng")
+        noise = OUNoise(n, accel_noise, noise_tau, dt, rng)
+
     rec_t, rec_x, rec_v, rec_a = [], [], [], []
     for k, tk in enumerate(t):
         x_ahead = np.r_[xl[k], x[:-1]]
         v_ahead = np.r_[vl[k], v[:-1]]
         gap = x_ahead - x - lengths_ahead
-        acc = _accelerations(v, gap, v - v_ahead, params)
+        acc = _accelerations(v, gap, v - v_ahead, groups, n)
+        if noise is not None:
+            acc = acc + noise.step()                 # controllers below overwrite their own vehicles
         acc = _apply_overrides(acc, v, gap, v_ahead, tk, controllers, None)
         if k % record_every == 0:
             rec_t.append(tk)
