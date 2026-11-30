@@ -77,10 +77,51 @@ Affine & 0.16 & 1.07 & $-0.01$ & 1.22 & 1.06 \\
 
 The switched absorber fails on both counts. It burns more fuel than the human-driven truck and delivers almost none of the benefit to the traffic behind, because most waves occur in deep congestion, where it is inactive, and switching between modes adds transients of its own. We therefore carry the always-on absorber forward.
 
+\subsection{How far the benefit reaches}
+\label{sec:results-reach}
+
+Ten cars understate the public benefit, because a wave the absorber damps would otherwise travel back through many more vehicles. We therefore repeat the fuel experiment with 200 human-driven vehicles behind the platoon, each drawn at random as a car or a truck in I-24's 30\% truck share \citep{tdot2025}. Measuring a queue this long needs two changes. First, a vehicle 200 places back meets the platoon's waves minutes after the platoon does. After its crossing, the virtual leader therefore accelerates gently, at 0.3~m/s$^2$, to 25~m/s, above the critical speed of both vehicle types, and the run continues until the whole queue drives steadily again. Each vehicle's fuel is counted over the whole run. The absorber keeps a larger gap, so the queue behind it ends the run slightly farther back, and each of its vehicles is charged steady-speed fuel for the distance it has not yet covered. We express the total per mile of the leader's crossing, the platoon-mile. Second, a deterministic model can carry the absorber's effect indefinitely, because no new waves form behind it, whereas real drivers keep creating them. We therefore also add Ornstein--Uhlenbeck acceleration noise to every human driver, with an assumed standard deviation of 0.2~m/s$^2$ and correlation time of 2~s. The composition of the queue and the noise are drawn identically behind both lead trucks, so every comparison stays paired. With ten cars and no trucks, the new measurement gives 0.157~kg of CO$_2$ per platoon-mile, against 0.159 from the shorter experiment.
+
+The saving reaches far back (Figure~\ref{fig:reach}). With noisy drivers, the cars just behind the platoon save 7\% of their fuel and the trucks 9\%. The saving falls to about 1.5\% by the hundredth vehicle but stays positive to the end of the queue, and waves behind the absorber remain slightly smaller throughout. Trucks gain more than cars, both because they burn more fuel and because, as Section~\ref{sec:stability} showed, they amplify waves more. Most of the public saving therefore goes to other fleets' trucks. The queue does not invent waves: behind the human-driven truck, wave size shrinks along the queue rather than growing.
+
+Counting the first 100 vehicles, the absorber saves the traffic behind it $2.18\pm0.31$~kg of CO$_2$ per platoon-mile, about ten times its own saving (Table~\ref{tab:reach}). Across driver noise and cut-ins, the range is 1.7--2.7~kg. Cut-ins do not reduce the benefit on these crossings. We take the first 100 vehicles, with noisy drivers and cut-ins, as the base case. We treat 200 vehicles as an upper bound, because the small per-vehicle saving far back is the least certain part of the model.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llrrrr}
+\toprule
+Drivers & Cut-ins & $N=10$ & $N=50$ & $N=100$ & $N=200$ \\
+\midrule
+Noisy (base case) & on  & 0.57 & 1.64 & $2.18\pm0.31$ & $3.10\pm0.65$ \\
+Noisy             & off & 0.52 & 1.40 & $1.68\pm0.29$ & $2.69\pm0.67$ \\
+Deterministic     & on  & 0.59 & 1.96 & $2.70\pm0.33$ & $3.37\pm0.66$ \\
+Deterministic     & off & 0.55 & 1.70 & $2.04\pm0.29$ & $2.53\pm0.63$ \\
+\bottomrule
+\end{tabular}
+\caption{CO$_2$ saved by the first $N$ vehicles behind an absorbing platoon, in kg per platoon-mile, affine fuel model, 200 virtual leaders. Intervals are 95\% across leaders. Computed by \texttt{scripts/s9c\_reach.py}.}
+\label{tab:reach}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{{s9c_reach_noise0.2}.png}
+  \caption{Reach of the absorber's public fuel saving, with noisy drivers and cut-ins, 200 vehicles behind the platoon (30\% trucks), affine fuel model. (a)~Fuel saved by each vehicle, by position, in bins of ten, for cars and for trucks of other fleets. (b)~CO$_2$ saved by the first $N$ vehicles per platoon-mile. (c)~Speed variation along the queue relative to the observed leader's, behind each lead truck. Bands are 95\% intervals across 200 virtual leaders.}
+  \label{fig:reach}
+\end{figure}
+
 \subsection{Private and public benefits}
 \label{sec:results-private-public}
 
-Per mile the platoon travels on congested roads, the always-on absorber saves its two trucks 0.022~gallons of diesel (0.22~kg CO$_2$) and the ten cars behind them 0.018~gallons of gasoline (0.16~kg CO$_2$), under the affine model. The car figure is a floor: the waves the absorber damps would otherwise travel further back than ten cars.
+Per mile the platoon travels on congested roads, the always-on absorber saves its two trucks 0.021~gallons of diesel (0.22~kg CO$_2$) under the affine model, and the first ten cars behind them 0.018~gallons of gasoline (0.16~kg CO$_2$). Ten cars are only the start of the public benefit: counting the first 100 vehicles, cars and trucks, the traffic behind saves 2.2~kg per platoon-mile (Section~\ref{sec:results-reach}), about ten times the absorbing fleet's own saving.
+
+Figure~\ref{fig:private-public} puts these in one unit, the CO$_2$ avoided per mile the platoon drives through congestion, beside what platooning itself saves. Behind a human-driven lead truck, drafting saves the two trucks 0.03~kg per mile in this traffic. Absorbing saves them 0.22~kg, 6.6 times as much, and the first 100 vehicles behind them 2.18~kg, ten times as much again. The uptime the absorber costs, 0.015 of effective uptime, is worth 0.002~kg per mile, about 1\% of its own saving.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{s9b_figure3.png}
+  \caption{CO$_2$ avoided per mile one platoon drives through congested I-24 traffic: by drafting behind a human-driven lead truck (gray); by an absorbing lead truck, for the fleet's own two trucks (blue); and for the traffic behind it (orange), counting the first ten cars and the first 100 vehicles, cars and trucks, from Section~\ref{sec:results-reach} (noisy drivers, cut-ins on). Bars use the affine fuel model. Diamonds use the proportional model, which was not run for the reach experiment. Whiskers are 95\% intervals across 200 virtual leaders. The absorber's uptime cost is included in the blue bar. Computed by \texttt{scripts/s9b\_figure3.py}.}
+  \label{fig:private-public}
+\end{figure}
 
 The private comparison is decisive. Under the affine model the lead truck saves $0.85\pm0.16$ gallons per 100 congested miles of its own fuel ($-4.2\%$), and the two trucks together average 1.06 ($Y_B-Y_D$). If a share $s$ of a truck's 110{,}000 annual miles is driven in traffic like this, at the diesel price of Section~\ref{sec:payback-smoothing} the absorber saves about $\$3{,}150\,s$ per truck per year counting the lead truck alone, or $\$3{,}930\,s$ counting the pair (\$315 and \$393 at $s=0.1$). The uptime it costs is worth at most $0.015\,\Phi\approx\$29$ per truck per year even if every mile were driven in such traffic, and a few dollars at realistic $s$. Absorption is therefore in each fleet's own interest, independently of platooning, and its benefit to the traffic behind comes with it. Section~\ref{sec:payback-smoothing} shows what this saving does to payback, and it is the private incentive on which the policy design of Section~\ref{sec:adoption} rests.
 
@@ -92,4 +133,4 @@ The absorber nearly eliminates hard braking by the lead truck. We count separate
 \subsection{Limitations}
 \label{sec:results-limits}
 
-Four limitations bear on these results. First, the virtual leaders come from lane~1, an HOV lane that runs faster than the truck lanes in free flow. The human-driven truck builds large gaps behind it and then brakes late into slowdowns, which inflates its fuel use and helps its uptime. The first effect flatters the absorber's fuel saving and the second the human-driven truck's uptime. The lane comparison of Section~? \TODO{Block J} bounds both. Second, all trajectories come from a single day, the strongest wave day in the sample. Third, the public benefit counts only ten cars, and the cut-in parameters are assumed. Fourth, both fuel models omit the extra fuel engines burn during hard acceleration, which falls mostly on the human-driven truck. The affine model is therefore likely to understate the saving from smoothing, which is why we take it as the headline.
+Four limitations bear on these results. First, the virtual leaders come from lane~1, an HOV lane that runs faster than the truck lanes in free flow. The human-driven truck builds large gaps behind it and then brakes late into slowdowns, which inflates its fuel use and helps its uptime. The first effect flatters the absorber's fuel saving and the second the human-driven truck's uptime. The lane comparison of Section~? \TODO{Block J} bounds both. Second, all trajectories come from a single day, the strongest wave day in the sample. Third, the cut-in parameters and the driver noise are assumed, and the queue behind the platoon is a single lane: vehicles changing lanes, and waves in neighbouring lanes, are not modelled. Fourth, both fuel models omit the extra fuel engines burn during hard acceleration, which falls mostly on the human-driven truck. The affine model is therefore likely to understate the saving from smoothing, which is why we take it as the headline.
