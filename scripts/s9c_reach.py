@@ -11,15 +11,10 @@ platoon drives a long string of N_BEHIND human-driven vehicles, a random mix of 
 I-24 truck share. Composition and driver noise use their own random streams, so the human-led and
 absorber-led runs of one leader and seed see the same vehicles and the same noise (paired comparison).
 
-After its crossing the virtual leader speeds up gently to V_CLEAR, above the critical speed of both
-vehicle types, and the run continues until every wave has passed the last vehicle and the whole queue
-is driving steadily again. (Extending it at a crawl instead would let the long, string-unstable queue
-manufacture new waves out of tiny differences, which is not the absorber's doing.) Each vehicle's fuel
-is then counted over the whole run, so the saving it gets from the waves of this crossing is counted
-wherever and whenever it reaches it. Behind
-the absorber the queue ends the run slightly further back (the absorber keeps a larger gap), so the
-absorber-led vehicle is charged steady-speed fuel for the distance it has not yet covered. The total
-is expressed per mile of the leader's crossing, the platoon-mile.
+The set-up and the measurement are shared with s10_penetration.py (platoonwave/experiment.py):
+after its crossing the virtual leader speeds up to free flow so the queue clears without new waves;
+each vehicle's fuel is counted over the whole run; and the two runs are compared at equal distance
+travelled. The total is expressed per mile of the leader's crossing, the platoon-mile.
 
 Outputs (suffixes: _proportional, _noise<sigma>, _trucks<share>, _n<N>, _nocut, matching the flags)
     results/tables/s9c_reach_runs.csv         one row per leader x seed x config x position
@@ -37,10 +32,13 @@ import numpy as np
 import pandas as pd
 
 from platoonwave import config
-from platoonwave.controller import AbsorberParams, CutinParams, pi_gains, safe_swing, simulate_absorber
+from platoonwave.controller import CutinParams, simulate_absorber
 from platoonwave.energy import (
     CAR_ENERGY, CAR_ENERGY_AFFINE, MILE, TRUCK_ENERGY, TRUCK_ENERGY_AFFINE, VehicleEnergy, steady_gal_per_mile,
     trip_energy,
+)
+from platoonwave.experiment import (
+    absorber_params, composition, design_wave, equal_distance_saving, extend_leader, vbar_with_extension,
 )
 from platoonwave.microsim import simulate_string
 from platoonwave.platoon import CouplingRules, FollowerParams, InterCutinParams, simulate_platoon
@@ -51,75 +49,13 @@ MPH = config.MPH_TO_MS
 N_BEHIND = 200                  # [DECIDE] vehicles behind the platoon
 DEPTHS = (10, 25, 50, 100, 200)
 NOISE_TAU = 2.0                 # [ASSUMED] s, correlation time of driver acceleration noise
-V_CLEAR = 25.0                  # m/s, leader's speed after its crossing (above both critical speeds)
-A_CLEAR = 0.3                   # m/s^2, gentle acceleration to V_CLEAR
 BIN = 10                        # positions per bin in the per-position figure
 BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#6b6b6b"
 INK, INK_2 = "#222222", "#6b6b6b"
 
 
 # ---------------------------------------------------------------------------
-# 1. Set-up (same absorber and wave as s9_energy.py)
-# ---------------------------------------------------------------------------
-def absorber_params(amp: float, omega: float) -> AbsorberParams:
-    ab = config.ABSORBER
-    k_g, k_i = pi_gains(ab.omega_n_over_omega * omega, ab.zeta) if ab.integral else (ab.k_g_over_omega * omega, 0.0)
-    return AbsorberParams(rho=ab.rho_design, k_g=k_g, k_i=k_i, t_min=ab.t_min, tau_v=ab.tau_v,
-                          swing_budget=float(safe_swing(amp, omega, ab.rho_design, k_g, ab.t_min, k_i)),
-                          vbar_window_s=ab.vbar_window_s)
-
-
-def design_wave() -> tuple[float, float]:
-    sw = pd.read_csv(config.TABLES / "s0c_wavex_sweep.csv")
-    wk = sw[sw["dow"].isin(["Tue", "Wed", "Thu"]) & ~sw["holiday"]]
-    return float(np.sqrt(2) * wk["amplitude_ms"].median()), float(2 * np.pi / wk["period_s"].median())
-
-
-def composition(n: int, truck_share: float, rng: np.random.Generator) -> list:
-    """Random sequence of CAR and TRUCK parameter sets behind the platoon."""
-    return [config.TRUCK if r < truck_share else config.CAR for r in rng.random(n)]
-
-
-def extend_leader(lt: np.ndarray, lx: np.ndarray, n_behind: int) -> tuple[np.ndarray, np.ndarray]:
-    """Continue the virtual leader after its crossing: accelerate at A_CLEAR to V_CLEAR, then cruise.
-
-    The extension lasts long enough for the speed-up to travel back through the whole queue
-    (about 3 s per vehicle) and for the queue to settle.
-    """
-    v_last = (lx[-1] - lx[-2]) / (lt[-1] - lt[-2])
-    t_ramp = abs(V_CLEAR - v_last) / A_CLEAR
-    t_pad = t_ramp + 3.0 * n_behind + 600.0
-    tau = np.arange(1.0, t_pad + 1.0, 1.0)
-    v = np.where(tau < t_ramp, v_last + np.sign(V_CLEAR - v_last) * A_CLEAR * tau, V_CLEAR)
-    x = lx[-1] + np.cumsum(np.r_[0.5 * (v_last + v[0]), 0.5 * (v[1:] + v[:-1])])
-    return np.r_[lt, lt[-1] + tau], np.r_[lx, x]
-
-
-def vbar_with_extension(vbar_fn, et: np.ndarray, ex: np.ndarray, t_data_end: float, window_s: float):
-    """The absorber's mean-speed estimate, which after the data ends blends into the leader's own trailing mean.
-
-    Inside the data window this is the detector-style estimate from the WaveX field. Beyond it the field
-    has nothing to say, so over one window length the estimate moves to the trailing mean of the
-    (extended) leader's speed, which is what a detector would read once traffic clears.
-    """
-    grid = np.arange(et[0], et[-1] + 1e-9, 1.0)
-    v = np.gradient(np.interp(grid, et, ex), 1.0)
-    c = np.r_[0.0, np.cumsum(v)]
-    k = np.arange(1, len(v) + 1)
-    n = int(window_s)
-    trailing = (c[k] - c[np.maximum(k - n, 0)]) / np.minimum(k, n)
-
-    def vbar(t: float, x: float) -> float:
-        if t <= t_data_end:
-            return vbar_fn(t, x)
-        w = min((t - t_data_end) / window_s, 1.0)
-        return (1.0 - w) * vbar_fn(t_data_end, x) + w * float(np.interp(t, grid, trailing))
-
-    return vbar
-
-
-# ---------------------------------------------------------------------------
-# 2. One run: lead truck, follower, long string; fuel per vehicle over [x0, x1]
+# 1. One run: lead truck, follower, long string; fuel per vehicle over [x0, x1]
 # ---------------------------------------------------------------------------
 def one_run(lt, lx, x0, x1, lead_cfg, follower, rules, lead_cut, inter_cut, rng, noise_rng, vbar_fn,
             params, sigma, truck_e: VehicleEnergy, car_e: VehicleEnergy) -> list[dict]:
@@ -137,7 +73,7 @@ def one_run(lt, lx, x0, x1, lead_cfg, follower, rules, lead_cut, inter_cut, rng,
         inside = (xj >= x0) & (xj < x1)
         length_ahead = config.TRUCK.length if j == 1 else params[j - 2].length
         rows.append({"pos": j, "is_truck": is_truck, "gallons": e["gallons"], "co2_kg": e["co2_kg"],
-                     "miles": e["miles"], "x_end": float(xj[-1]), "v_end": float(vj[-1]),
+                     "miles": e["miles"], "x_start": float(xj[0]), "x_end": float(xj[-1]), "v_end": float(vj[-1]),
                      "a_end": float(np.abs(aj[-50:]).max()),
                      "ss_gal_per_mi": steady_gal_per_mile(veh, max(float(vj[-1]), 0.5)),
                      "kg_per_gal": veh.kg_co2_per_gal,
@@ -147,24 +83,23 @@ def one_run(lt, lx, x0, x1, lead_cfg, follower, rules, lead_cut, inter_cut, rng,
 
 
 # ---------------------------------------------------------------------------
-# 3. Summaries: paired by leader, seed and position (same vehicle, same noise)
+# 2. Summaries: paired by leader, seed and position (same vehicle, same noise)
 # ---------------------------------------------------------------------------
 def paired(runs: pd.DataFrame, seg_miles: dict[int, float]) -> pd.DataFrame:
     """One row per leader x seed x position: the absorber's saving for that vehicle.
 
-    The absorber-led vehicle ends the run d_x metres further back; it is charged steady-speed fuel for
-    that distance, so both are compared over the same distance. pct is the saving as a share of the
-    fuel the vehicle would use over one platoon-mile at its own average rate.
+    The two runs are compared at equal distance travelled (experiment.equal_distance_saving). pct is
+    the saving as a share of the fuel the vehicle would use over one platoon-mile at its own average rate.
     """
     key = ["leader_id", "seed", "pos"]
     w = runs.pivot_table(index=key, columns="config",
-                         values=["gallons", "miles", "x_end", "ss_gal_per_mi", "v_std", "kg_per_gal"])
+                         values=["gallons", "miles", "x_start", "x_end", "ss_gal_per_mi", "v_std", "kg_per_gal"])
     out = pd.DataFrame(index=w.index)
     out["is_truck"] = runs[runs.config == "idm"].set_index(key)["is_truck"]
-    d_x_mi = (w[("x_end", "idm")] - w[("x_end", "absorber")]) / MILE
-    gal_abs = w[("gallons", "absorber")] + d_x_mi * w[("ss_gal_per_mi", "absorber")]
-    out["d_x_m"] = d_x_mi * MILE
-    out["d_gal"] = w[("gallons", "idm")] - gal_abs
+    dist = {c: w[("x_end", c)] - w[("x_start", c)] for c in ("idm", "absorber")}
+    out["d_dist_m"] = dist["idm"] - dist["absorber"]
+    out["d_gal"] = equal_distance_saving(w[("gallons", "idm")], dist["idm"], w[("gallons", "absorber")],
+                                         dist["absorber"], w[("ss_gal_per_mi", "absorber")])
     out["d_kg"] = out["d_gal"] * w[("kg_per_gal", "idm")]
     seg = out.index.get_level_values("leader_id").map(seg_miles).to_numpy()
     rate = w[("gallons", "idm")] / w[("miles", "idm")]
@@ -205,7 +140,7 @@ def cumulative(pr: pd.DataFrame, seg_miles: dict[int, float]) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 4. Figure
+# 3. Figure
 # ---------------------------------------------------------------------------
 def figure(pos: pd.DataFrame, cum: pd.DataFrame, title_note: str, path) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.9))
@@ -258,7 +193,7 @@ def figure(pos: pd.DataFrame, cum: pd.DataFrame, title_note: str, path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 5. Main
+# 4. Main
 # ---------------------------------------------------------------------------
 def main() -> None:
     ap = argparse.ArgumentParser(description="Reach of the absorber's public fuel saving (Experiment A)")
