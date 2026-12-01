@@ -273,3 +273,117 @@ https://afdc.energy.gov/files/u/publication/hdv_idling_2015.pdf ; https://www.en
 - Heavy-duty truck idling: about 0.8 gal/h.
 - Compact 2.0 L sedans: 0.16-0.17 gal/h at idle; a 4.6 L large sedan about twice that.
 - Used for: ENERGY.idle_gal_per_h = 0.8 (truck); 0.2 gal/h for the midsize car (between the compact and large-sedan values).
+---
+
+## Added for Sections 11-14 (December 2026)
+
+Keys match `paper/refs.bib`. "checked" = the cited value was seen on the source page; "to check" = the source is right but the exact value or page was not seen this round.
+
+### tdot_ramps · checked
+Tennessee Department of Transportation (2014). *I-24 Multimodal Corridor Study: Final Report Executive Summary*.
+https://www.tdot.tn.gov/PublicDocuments/I-24CorridorStudy/I-24FinalReportExecutiveSummary-031814.pdf
+- The corridor runs from the Kentucky border to I-75, about 185 miles. With I-24 meeting I-40 at Exits 52 B/A (AARoads), Nashville to Chattanooga is 185 - 52 = 133 mi (`corridor_mi`).
+- Key name kept from config.py; the entry is the corridor study, not TDOT's ramp diagrams.
+
+### aaroads_i24 · to check
+AARoads. *Interstate 24 (Tennessee) highway guides*, citing TDOT 2017 counts. https://www.aaroads.com/guides/i-024-tn
+- Used for: two-way AADT 35,740 at Exits 143-152 (2017). The exit 52 junction with I-40 was confirmed on the Smyrna-to-Nashville page; the 35,740 figure was not re-found this round. Confirm the page before final submission.
+
+### fhwa_tc3 · checked
+FHWA, *Highway Statistics 2007*, Table TC-3: Percentage Distribution of Traffic Volumes and Loadings on the Interstate System.
+https://www.fhwa.dot.gov/policyinformation/statistics/2007/tc3.cfm
+- Rural Interstates: all combination trucks 18% of volume in 1990 (the series runs 18-22% in the early 1990s). Low end of `truck_share`.
+
+### mafc_i24 · checked
+Mid-America Freight Coalition. *Interstate 24 corridor profile*. https://midamericafreight.org/?p=2353
+- I-24 in Illinois and Kentucky (131 mi): truck VMT 28.74% of VMT in 2007. High end of `truck_share`.
+
+### lammert2018 · checked
+Lammert, M. P., Bugbee, B., Hou, Y., Mack, A., et al. (2018). Exploring telematics big data for truck platooning opportunities. *SAE Technical Paper 2018-01-1083*. https://doi.org/10.4271/2018-01-1083
+- 57,000 Volvo trucks, 210 million miles: 63% of miles at platoon-amenable speeds; 55.7% of classifiable miles platoonable once nearby partners are required (`platoonable_share`).
+
+### fhwa_fff2013 · checked
+FHWA, *Freight Facts and Figures 2013*, Table 3-16: Maximum Posted Speed Limits on Rural Interstates.
+https://ops.fhwa.dot.gov/freight/freight_analysis/nat_freight_stats/docs/13factsfigures/table3_16.htm
+- Tennessee: 70 mph for trucks and cars (follower headroom above 65 mph is at most 5).
+
+### ccj2022 · checked
+Commercial Carrier Journal (2022, updated May 4). Majority of fleets use speed limiters, capped upwards of 70 mph.
+https://www.ccjdigital.com/regulations/article/15291428/most-fleets-using-speed-limiters
+- Poll: nearly 23% limited to 65 mph or less, 26.4% to 66-70, 23.4% above 70, 27.5% no limiter (`headroom_probs` 0.23 / 0.26 / 0.51). A reader poll, not a random sample.
+
+### ttnews2025 · to check
+Transport Topics (2025). *Top 100 For-Hire Carriers*. https://www.ttnews.com/for-hire/rankings/2025
+- Tractor counts of the largest carriers, used for "the largest fleets are about 0.6% of the national tractor fleet" behind `large_share_range`. Recompute the 0.6% from the table before citing it as a number.
+
+### tdot_bottleneck2022 · to check
+Tennessee Department of Transportation (2022). *2022 Tennessee Statewide Freight Bottleneck Study*.
+https://tn.gov/content/dam/tn/tdot/freight-and-logistics/Final%20Bottleneck%20Analysis%2011-8-22.pdf
+- Used for: the 7.4-mi Chattanooga bottleneck in `congested_mi`. Confirm the segment length in Table 1.
+
+### ooida_facts · checked
+OOIDA Foundation. *Owner-operator and professional employee driver facts*.
+https://www.ooida.com/foundation/research/owner-operator-and-professional-employee-driver-facts/
+- About 350,000 owner-operators registered in the US (numerator of `owner_operator_share`).
+
+### oliverwyman2025 · checked
+Oliver Wyman (2025, September). *The future of US trucking: why owner-operators are key*.
+https://www.oliverwyman.com/our-expertise/insights/2025/sep/future-us-trucking-why-owner-operators-are-key.html
+- 2.1 million active freight tractors (FMCSA census; excludes zero-tractor, non-freight and government carriers). Denominator of `owner_operator_share`.
+
+### ooida2022 · to check
+OOIDA Foundation (2022). *2022 Owner-Operator Member Profile Survey*. https://www.ooida.com/wp-content/uploads/2022/05/2022-Owner-Operator-Survey.pdf
+- Used for: trucks 12 years old on average; AEB about 10%, adaptive cruise about 20% (pp. 28, 49) -> `oo_older_share`. The PDF was found; the page numbers were not re-read this round.
+
+### ensemble · checked
+ENSEMBLE consortium (2022). *Multi-brand truck platooning: together a reality* (brochure).
+https://clepa.eu/wp-content/uploads/2022/03/Ertico-ENSEMBLE-digital-brochure-final-HQ_compressed-1.pdf
+- Horizon 2020 project, total budget EUR 25 million, June 2018 to March 2022, 19 partners.
+
+### fhwa_tod · checked
+FHWA (1998). *Understanding traffic variations by vehicle classifications*. TechBrief FHWA-RD-98-117. https://highways.dot.gov/media/8271
+- "Through-trucks": flat time-of-day pattern for long-haul traffic; "business-day trucking": single daytime peak for locally destined traffic. Basis for the flat (base) and business-day profiles.
+
+### epa_car · checked
+US EPA. *Greenhouse gas emissions from a typical passenger vehicle*. https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle
+- 4.6 t CO2 per year (car equivalents in Sec. 12).
+
+### epa_scc2023 · checked
+US EPA (2023). *Report on the social cost of greenhouse gases*. https://www.epa.gov/environmental-economics/scghg
+- $190/t CO2 for 2020 emissions, 2% near-term discount rate, 2020 dollars.
+
+### epa_learning2016 · checked
+US EPA (2016). *Cost reduction through learning in manufacturing industries and in the manufacture of mobile sources* (EPA-420-R-16-018).
+- Mobile-source progress ratio 84.3% (95% CI 83.9-84.8%); range across studies 70-98%; no separate heavy-duty estimate.
+
+### fhwa_vm1_2024 · checked
+FHWA. *Highway Statistics 2024*, Table VM-1. https://highways.dot.gov/sites/fhwa.dot.gov/files/highway_statistics_2024_vm1.pdf
+- Combination trucks 2024: 3,482,896 registered; 192,520 M miles; 27,066 M gallons; Interstate 59,367 M rural + 49,968 M urban miles.
+
+### epa_dera2025 · checked
+US EPA (2026). *2025-2026 DERA State Program Guide* (EPA-420-B-26-038). https://www.epa.gov/system/files/documents/2026-09/420b26038.pdf
+- About $27 million anticipated for the state program, subject to appropriations.
+
+### mde_dera · checked
+Maryland Department of the Environment. *Diesel emissions reduction grants*. https://mde.maryland.gov/programs/Air/MobileSources/Pages/DieselRetrofitProjects.aspx
+- Idle-reduction grants up to 50% of cost, at most $3,000 per truck.
+
+### circles_doe · checked
+ITS Berkeley. *CIRCLES project kicks off multi-campus traffic smoothing study*. https://its.berkeley.edu/node/912
+- $3.5 million DOE cooperative research agreement (Vehicle Technologies Office, EEMS).
+
+### boretti2013 · checked
+Boretti, A. (2013). Analysis of the regenerative braking efficiency of a latest electric vehicle. *SAE Technical Paper 2013-01-2872*.
+- Propulsion efficiency approaches 90%; round-trip regenerative braking efficiency reaches 70% (r = 0.7).
+
+### armenta2023 · checked
+Armenta-Deu, C., & Cortes, H. (2023). Analysis of kinetic energy recovery systems in electric vehicles. *Vehicles, 5*(2), 387-403. https://doi.org/10.3390/vehicles5020022
+- BMW i3 regenerative braking system efficiency averaged 60.1% (x ~0.88 battery-to-wheels -> r = 0.5).
+
+### ev_review2025 · checked (preprint)
+*Battery electric vehicle energy efficiency: systematic review and meta-analysis of enabling technologies* (2025). Research Square preprint, not peer reviewed. https://doi.org/10.21203/rs.3.rs-7756753/v1
+- Real-world regeneration recovers 15-60% of braking energy (x ~0.88 -> r = 0.15). Authors not retrieved; replace with a peer-reviewed source if one turns up.
+
+### caltrans_vtts · checked
+Caltrans (2026). *Cal-B/C and federal comparison of value matrix*, citing USDOT value-of-travel-time guidance.
+- Federal value for local personal travel: $21.80 per person-hour (2024 dollars).
