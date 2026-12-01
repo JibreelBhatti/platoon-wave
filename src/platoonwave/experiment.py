@@ -127,14 +127,18 @@ def section_fuel(x: np.ndarray, v: np.ndarray, a: np.ndarray, dt: float, veh: Ve
     The trace is cut at m, the first sample at or past x_end: fuel over samples [0, m) (time m*dt, as
     trip_energy counts it) and distance x[m] - x[0]. Positions never decrease, so the cut is unique.
     Returns gallons_sec, dist_sec (m), v_sec (speed at the cut), ss_gal_per_mi_sec (cruising fuel per
-    mile at that speed, for equal_distance_saving) and ke_gal_sec (kinetic_gal at the cut).
+    mile at that speed, for equal_distance_saving), ke_gal_sec (kinetic_gal at the cut) and t_sec, the
+    time (s) after the trace's first sample at which the vehicle passes x_end, interpolated between
+    samples. Traces of one vehicle in two runs start at the same time, so t_sec differences are delays.
     """
     m = int(np.searchsorted(x, x_end))
     if m < 1 or m >= len(x):
         raise ValueError(f"vehicle never reaches the end of the section (x_end={x_end:.0f} m, "
                          f"trace {x[0]:.0f}..{x[-1]:.0f} m); extend the leader further")
     v_cut = float(v[m])
-    return {"gallons_sec": trip_energy(v[:m], a[:m], dt, veh)["gallons"], "dist_sec": float(x[m] - x[0]),
+    step = float(x[m] - x[m - 1])
+    t_cross = (m - 1 + ((x_end - float(x[m - 1])) / step if step > 0 else 1.0)) * dt
+    return {"t_sec": t_cross,"gallons_sec": trip_energy(v[:m], a[:m], dt, veh)["gallons"], "dist_sec": float(x[m] - x[0]),
             "v_sec": v_cut, "ss_gal_per_mi_sec": steady_gal_per_mile(veh, max(v_cut, 0.5)),
             "ke_gal_sec": float(kinetic_gal(veh, v_cut))}
 

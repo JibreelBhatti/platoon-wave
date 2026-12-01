@@ -87,6 +87,13 @@ def test_section_fuel_cuts_at_the_first_sample_past_the_end():
     assert out["ke_gal_sec"] == pytest.approx(kinetic_gal(TRUCK_ENERGY_AFFINE, 10.0))
 
 
+def test_section_fuel_times_the_crossing_between_samples():
+    x, v, a = trace(np.full(500, 10.0))                    # 2 m per 0.2 s step, starting at x = 0
+    assert section_fuel(x, v, a, DT, TRUCK_ENERGY_AFFINE, x_end=501.0)["t_sec"] == pytest.approx(50.1)
+    late, _, _ = trace(np.r_[np.zeros(25), np.full(475, 10.0)])   # waits 5 s before moving
+    assert section_fuel(late, v, a, DT, TRUCK_ENERGY_AFFINE, x_end=501.0)["t_sec"] == pytest.approx(55.0, abs=0.25)
+
+
 def test_section_fuel_refuses_a_vehicle_that_never_reaches_the_end():
     x, v, a = trace(np.full(50, 10.0))
     with pytest.raises(ValueError):
