@@ -1,0 +1,89 @@
+variant,quantity,base,p05,median,p95,note
+within,"equipped share, long run",0.05872934882786877,0.0,0.1499703849359682,0.4309456269260893,
+within,P(ends >= 50% equipped),,,,,0.010
+within,"corridor kt/yr, after",1.3730526860903738,0.0,3.8187475379201885,11.637008071770563,
+within,"corridor kt/yr, after_drafting",0.0,0.0,0.0,1.8757943626322098,
+within,"corridor kt/yr, after_own",0.09536910920396677,0.0,0.21439148764684907,0.6202868632021904,
+within,"corridor kt/yr, after_public",1.2776835768864068,0.0,3.2130437558930094,9.921193462131335,
+within,"corridor kt/yr, today",1.3169189582304965,0.0,3.5544617709496786,11.242973303280829,
+within,share of corridor truck CO2,0.002170303334894334,0.0,0.009121469328748171,0.028379012453431652,
+within,passenger cars equivalent,298.4897143674726,0.0,830.1625082435193,2529.7843634283836,
+within,P(rebate needed),,,,,0.002
+within,P(no rebate is enough),,,,,0.002
+within,rebate $ per equipping truck,0.0,227.37108973717818,2380.282686997304,3445.227604357037,draws with a rebate
+within,cost $ per eligible corridor truck,0.0,104.52866803166748,923.5486723433025,1610.7325539532355,draws with a rebate
+within,$ per tonne,,105.25545954710685,257.4629613133467,1174.250223632773,draws with a rebate
+within,P($/t below social cost of carbon | rebate),,,,,0.118
+within,US-wide cost $M if every combination truck eligible,0.0,364.0624797728225,3216.6239767097986,5610.013969233508,illustration; draws with a rebate
+within,kit threshold to start unaided $,32.73294307291508,0.0,253.19739244878292,660.0794154219325,
+within,kit cost fall needed,0.9688257685019857,0.3319838738118978,0.7913503005019485,0.9705765541381891,draws not high today
+within,doublings of cumulative production,20.30679509605803,2.3622413758755187,9.175677273795992,20.645227406040416,draws not high today
+within,cumulative production multiple,1297043.195673392,5.141708643225728,578.3012265564568,1639965.5684655039,draws not high today
+within,P(within one doubling | not high today),,,,,0.020
+within,US Interstate Mt/yr (rough),0.34927962126035433,0.0,1.467971458763028,4.567200612977948,
+cross_follower,"equipped share, long run",0.33727433323182665,0.0,0.3392628004226891,0.9999997882096554,
+cross_follower,P(ends >= 50% equipped),,,,,0.333
+cross_follower,"corridor kt/yr, after",9.520624983200864,0.0,8.188560376948377,25.664469366259077,
+cross_follower,"corridor kt/yr, after_drafting",3.632255402658243,0.0,1.1681571058327647,11.120769574851971,
+cross_follower,"corridor kt/yr, after_own",0.35414447537144356,0.0,0.38918065602563123,1.1176131949891344,
+cross_follower,"corridor kt/yr, after_public",5.534225105171179,0.0,6.156772255014656,15.297819707934522,
+cross_follower,"corridor kt/yr, today",8.024748098383217,0.0,7.249411677223954,21.928676101737118,
+cross_follower,share of corridor truck CO2,0.01504868994514253,0.0,0.01971150760373285,0.057215094495864496,
+cross_follower,passenger cars equivalent,2069.701083304536,0.0,1780.121821075734,5579.232470925886,
+cross_follower,P(rebate needed),,,,,0.027
+cross_follower,P(no rebate is enough),,,,,0.000
+cross_follower,rebate $ per equipping truck,0.0,5.29172446216662,72.42408290045083,1298.4500151696911,draws with a rebate
+cross_follower,cost $ per eligible corridor truck,0.0,0.33318331961224024,12.831050385469007,763.0889444955914,draws with a rebate
+cross_follower,$ per tonne,,0.021157869667296464,0.5227257530299863,130.54268896664752,draws with a rebate
+cross_follower,P($/t below social cost of carbon | rebate),,,,,0.963
+cross_follower,US-wide cost $M if every combination truck eligible,0.0,1.1604428511441929,44.689214063348466,2657.759432427917,illustration; draws with a rebate
+cross_follower,kit threshold to start unaided $,888.0096673965454,323.80792684853077,931.0689521953464,2089.551478624344,
+cross_follower,kit cost fall needed,0.1542765072413853,0.0,0.41966214393543616,0.7981729995307808,draws not high today
+cross_follower,doublings of cumulative production,0.9811140044534036,0.0,3.1860775515369846,9.370338725186437,draws not high today
+cross_follower,cumulative production multiple,1.973989073907597,1.0,9.101331192585393,661.8404150246464,draws not high today
+cross_follower,P(within one doubling | not high today),,,,,0.198
+cross_follower,US Interstate Mt/yr (rough),2.4218737722023524,0.0,3.1722883154660995,9.20796011072982,
+cross_selfish,"equipped share, long run",0.7107268941834658,0.0,0.8504339786657087,0.9999998800680152,
+cross_selfish,P(ends >= 50% equipped),,,,,0.641
+cross_selfish,"corridor kt/yr, after",19.79761014130883,0.0,18.14392993300038,32.954572656607084,
+cross_selfish,"corridor kt/yr, after_drafting",10.510065615594776,0.0,7.087574528311032,17.986776741896158,
+cross_selfish,"corridor kt/yr, after_own",0.5428440055455578,0.0,0.6260452298374706,1.2995058014658984,
+cross_selfish,"corridor kt/yr, after_public",8.744700520168493,0.0,8.992479381371826,17.17312368121286,
+cross_selfish,"corridor kt/yr, today",10.50677366326508,0.0,14.309854518551251,28.893119334946086,
+cross_selfish,share of corridor truck CO2,0.03129291377373438,0.0,0.044374099249847976,0.07259683272215837,
+cross_selfish,passenger cars equivalent,4303.828291588876,0.0,3944.3325941305175,7164.037534045019,
+cross_selfish,P(rebate needed),,,,,0.086
+cross_selfish,P(no rebate is enough),,,,,0.000
+cross_selfish,rebate $ per equipping truck,77.19510793685913,10.635657922021974,129.74233954066784,879.9572579462194,draws with a rebate
+cross_selfish,cost $ per eligible corridor truck,53.37062933444681,1.6409924695452403,63.47698891089472,644.7789192820144,draws with a rebate
+cross_selfish,$ per tonne,4.617543236170024,0.04446806374423218,1.4862629587096603,56.199955048772885,draws with a rebate
+cross_selfish,P($/t below social cost of carbon | rebate),,,,,0.981
+cross_selfish,US-wide cost $M if every combination truck eligible,185.88435142642746,5.715406108209239,221.0837507697996,2245.6979188516507,illustration; draws with a rebate
+cross_selfish,kit threshold to start unaided $,989.6065667271614,617.4364355392754,1459.8916238173842,2926.964953541753,
+cross_selfish,kit cost fall needed,0.057517555497941464,0.0,0.2708705022206483,0.6627542733396662,draws not high today
+cross_selfish,doublings of cumulative production,0.3468503350606813,0.0,1.8496811155011437,6.364273162974345,draws not high today
+cross_selfish,cumulative production multiple,1.2717810655474637,1.0,3.6042055189780298,82.38300751317799,draws not high today
+cross_selfish,P(within one doubling | not high today),,,,,0.324
+cross_selfish,US Interstate Mt/yr (rough),5.036151811265139,0.0,7.14138357093336,11.683433292577657,
+cross_coop,"equipped share, long run",0.7870160320697247,0.0,0.8613457103672932,0.9999998832261433,
+cross_coop,P(ends >= 50% equipped),,,,,0.673
+cross_coop,"corridor kt/yr, after",23.015978064590758,0.0,19.44904630149491,33.85387660977814,
+cross_coop,"corridor kt/yr, after_drafting",13.33250888851596,0.0,8.22034925260973,18.871606239061926,
+cross_coop,"corridor kt/yr, after_own",0.6011126619432765,0.0,0.6437480220745355,1.30766254145359,
+cross_coop,"corridor kt/yr, after_public",9.08235651413152,0.0,9.2181758517694,17.25086055758313,
+cross_coop,"corridor kt/yr, today",20.199546916013635,0.0,15.749568463550379,29.889998647610156,
+cross_coop,share of corridor truck CO2,0.036379997982210255,0.0,0.04740681538940085,0.07531073700981654,
+cross_coop,passenger cars equivalent,5003.47349230234,0.0,4228.053543803242,7359.538393430031,
+cross_coop,P(rebate needed),,,,,0.096
+cross_coop,P(no rebate is enough),,,,,0.000
+cross_coop,rebate $ per equipping truck,0.0,14.737874869605474,151.97063582257493,774.5154561589967,draws with a rebate
+cross_coop,cost $ per eligible corridor truck,0.0,2.419731349398806,75.41440513265027,554.6626043010481,draws with a rebate
+cross_coop,$ per tonne,,0.07010227039043677,1.549054999888227,68.04304837811075,draws with a rebate
+cross_coop,P($/t below social cost of carbon | rebate),,,,,0.978
+cross_coop,US-wide cost $M if every combination truck eligible,0.0,8.427672637895704,262.6605299788871,1931.8321658697032,illustration; draws with a rebate
+cross_coop,kit threshold to start unaided $,1063.8091899454594,663.9021378941834,1521.8460932374,3014.9925900623193,
+cross_coop,kit cost fall needed,0.0,0.0,0.2562687780152664,0.6445934295350193,draws not high today
+cross_coop,doublings of cumulative production,0.0,0.0,1.7335820651742893,6.057164045523138,draws not high today
+cross_coop,cumulative production multiple,1.0,1.0,3.325524881492419,66.58678951117209,draws not high today
+cross_coop,P(within one doubling | not high today),,,,,0.337
+cross_coop,US Interstate Mt/yr (rough),5.8548460541795695,0.0,7.629456333658374,12.120197797561584,
