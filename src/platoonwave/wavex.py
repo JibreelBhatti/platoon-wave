@@ -8,20 +8,25 @@ Pipeline (each step is one function so it can be tested alone):
     build_field         the three steps above, wrapped in a SpeedField
     wave_stats          amplitude, period, wave speed of the stop-and-go pattern
     virtual_leader      integrate dx/dt = v(x, t) from a starting point: a vehicle that moves with the traffic
+    load_rds            detector stations (RDS): one volume-weighted speed per station and update
+    align_stations      locate the WaveX grid in mile markers by matching station speeds to field columns
+    station_lookup      detector-based mean speed at the truck: trailing mean, interpolated between stations
 
 Coordinates after orient_and_trim: x = j * dx_m runs UPSTREAM -> DOWNSTREAM, t = i * dt_s.
 Units: SI everywhere inside this module (m, s, m/s).
 """
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable, Optional
 
 import numpy as np
 import pandas as pd
 
-from platoonwave.config import MI_TO_M, MPH_TO_MS, WAVEX, WaveXGrid
+from platoonwave.config import MI_TO_M, MPH_TO_MS, RDS, WAVEX, RDSStations, WaveXGrid
 
 
 # ---------------------------------------------------------------------------
@@ -324,5 +329,154 @@ def mean_speed_lookup(field: SpeedField, window_s: float):
         if np.isnan(val):                       # fall back to the mean across the segment at that time
             val = np.nanmean(m[i])
         return float(val)
+
+    return vbar
+
+
+# ---------------------------------------------------------------------------
+# detector stations (RDS): a realistic source for the mean speed
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class StationSpeeds:
+    mm: np.ndarray          # station mile markers, ascending
+    t_s: np.ndarray         # update times, s after the WaveX clock start, ascending
+    v: np.ndarray           # (n_t, n_station) volume-weighted speed over the station's lanes, m/s; NaN = no report
+
+
+_LANE_NAME = re.compile(r"-(\d+(?:\.\d+)?)([EW])\b")
+
+
+def station_speed(lane_texts, direction: str = "W") -> tuple[Optional[float], float]:
+    """Volume-weighted speed (mph) and volume over all lanes of one station and update.
+
+    lane_texts: the lane_dict_text strings of the rows that share a station and update time, each a dict
+    {id: [name, speed_mph, occupancy, volume]}. Lanes of the other direction or with no speed are
+    skipped. With zero total volume the plain mean of the reported speeds is used.
+    """
+    speeds, vols = [], []
+    for text in lane_texts:
+        for name, spd, _occ, vol in ast.literal_eval(text).values():
+            m = _LANE_NAME.search(str(name))
+            if (m and m.group(2) != direction) or spd is None or not float(spd) > 0:
+                continue
+            speeds.append(float(spd))
+            vols.append(max(float(vol or 0.0), 0.0))
+    if not speeds:
+        return None, 0.0
+    w = np.asarray(vols)
+    v = float(np.dot(w, speeds) / w.sum()) if w.sum() > 0 else float(np.mean(speeds))
+    return v, float(w.sum())
+
+
+def load_rds(date: str, rds: RDSStations = RDS, path: Optional[Path] = None, clock_start_h: float = 6.0,
+             span_s: float = 4 * 3600.0) -> StationSpeeds:
+    """Read one day of detector records into one speed per station and update time.
+
+    Times are measured from clock_start_h local time on that day (the WaveX clock starts at 6:00 a.m.);
+    the timestamps carry their own UTC offset, which is kept. Only stations between rds.milepost_min and
+    rds.milepost_max in rds.direction are used.
+    """
+    df = pd.read_csv(path or (rds.data_dir / f"{date}.csv"))
+    ts = pd.to_datetime(df["link_update_time"].astype(str).str.slice(0, 19))     # local wall-clock time
+    day0 = ts.dt.normalize() + pd.Timedelta(hours=clock_start_h)
+    df = df.assign(t_s=(ts - day0).dt.total_seconds().round())
+    df = df[(df["t_s"] >= 0) & (df["t_s"] <= span_s)
+            & df["milemarker"].between(rds.milepost_min, rds.milepost_max)]
+    d = rds.direction[0].upper()
+    grouped: dict[tuple[float, float], list[str]] = {}           # rows of one station and update together
+    for t, mm, text in zip(df["t_s"].to_numpy(float), df["milemarker"].to_numpy(float),
+                           df["lane_dict_text"].astype(str)):
+        grouped.setdefault((float(t), float(mm)), []).append(text)
+    rows = []
+    for (t, mm), texts in grouped.items():
+        v, _ = station_speed(texts, d)
+        if v is not None:
+            rows.append((t, mm, v * MPH_TO_MS))
+    if not rows:
+        raise ValueError(f"{date}: no usable detector records in the study range")
+    wide = pd.DataFrame(rows, columns=["t_s", "mm", "v"]).pivot_table(index="t_s", columns="mm", values="v")
+    return StationSpeeds(mm=wide.columns.to_numpy(float), t_s=wide.index.to_numpy(float),
+                         v=wide.to_numpy(float))
+
+
+def _held_on_grid(st: StationSpeeds, times: np.ndarray, max_age_s: float = 120.0) -> np.ndarray:
+    """Each station's latest report at or before each time (NaN if older than max_age_s)."""
+    idx = np.searchsorted(st.t_s, times, side="right") - 1
+    out = np.full((len(times), len(st.mm)), np.nan)
+    ok = idx >= 0
+    out[ok] = st.v[idx[ok]]
+    age = np.where(ok, times - st.t_s[np.clip(idx, 0, None)], np.inf)
+    out[age > max_age_s] = np.nan
+    return out
+
+
+def _station_column(mm: float, mm_x0: float, field: SpeedField, downstream_sign: float) -> Optional[int]:
+    """Field column at a station's mile marker, or None if the station lies outside the grid."""
+    x_mi = (mm - mm_x0) / downstream_sign
+    j = int(round(x_mi * MI_TO_M / field.dx_m))
+    return j if 0 <= j < field.n_x else None
+
+
+def align_stations(field: SpeedField, st: StationSpeeds, rds: RDSStations = RDS,
+                   offsets: Optional[np.ndarray] = None, min_stations: int = 2) -> dict:
+    """Mile marker of the grid's x = 0 that best matches station speeds to field columns.
+
+    For each candidate offset, every station inside the grid is paired with the field column at its mile
+    marker, and each report is correlated with the field averaged over the update period that ends when
+    the report is made. (Comparing at report times avoids the lag of holding a report until the next
+    one, which would otherwise shift the fit upstream by the distance a wave travels in half an update.)
+    The score is the mean correlation; the best offset maximizes it. Westbound traffic runs toward
+    lower mile markers, so downstream x means lower mile markers.
+    """
+    sign = -1.0 if rds.direction.lower().startswith("w") else 1.0
+    n_win = max(1, int(round(rds.update_s / field.dt_s)))
+    col = pd.DataFrame(field.v).rolling(n_win, min_periods=1).mean().to_numpy()
+    at = np.clip((st.t_s // field.dt_s).astype(int), 0, field.n_t - 1)   # field row when each report is made
+    col = col[at]                                                        # (n_reports, n_x)
+    if offsets is None:
+        offsets = np.arange(rds.milepost_min, rds.milepost_max + 1e-9, 0.01)
+    scores = np.full(len(offsets), np.nan)
+    for k, mm0 in enumerate(offsets):
+        cs = []
+        for s_i, mm in enumerate(st.mm):
+            j = _station_column(float(mm), float(mm0), field, sign)
+            if j is None:
+                continue
+            a, b = st.v[:, s_i], col[:, j]
+            ok = np.isfinite(a) & np.isfinite(b)
+            if ok.sum() > 20 and np.std(a[ok]) > 0 and np.std(b[ok]) > 0:
+                cs.append(float(np.corrcoef(a[ok], b[ok])[0, 1]))
+        if len(cs) >= min_stations:
+            scores[k] = float(np.mean(cs))
+    if np.all(np.isnan(scores)):
+        raise ValueError("no offset places enough stations on the grid")
+    k = int(np.nanargmax(scores))
+    return {"mm_x0": float(offsets[k]), "score": float(scores[k]), "offsets": offsets, "scores": scores,
+            "downstream_sign": sign}
+
+
+def station_lookup(st: StationSpeeds, mm_x0: float, downstream_sign: float, window_s: float,
+                   dt_s: float = 4.0) -> Callable[[float, float], float]:
+    """Callable (t, x) -> detector mean speed at the truck: each station's trailing mean over window_s of
+    the reports available by time t, interpolated linearly in mile marker to the truck's position
+    (nearest station beyond the first or last one)."""
+    times = np.arange(0.0, st.t_s.max() + dt_s, dt_s)
+    held = _held_on_grid(st, times)
+    n = max(1, int(round(window_s / dt_s)))
+    trailing = pd.DataFrame(held).rolling(n, min_periods=1).mean().to_numpy()
+    has_data = np.isfinite(trailing).any(axis=1)
+    if not has_data.any():
+        raise ValueError("no station reports")
+    first = int(np.argmax(has_data))         # before the first report of the day, use that report
+
+    def vbar(t: float, x: float) -> float:
+        i = min(max(int(t // dt_s), 0), len(times) - 1)                # only reports already made
+        row = trailing[i if has_data[i] else max(first, i)]
+        ok = np.isfinite(row)
+        if not ok.any():                                               # a gap later in the day: last good row
+            row = trailing[int(np.flatnonzero(has_data[: i + 1])[-1])]
+            ok = np.isfinite(row)
+        mm = mm_x0 + downstream_sign * x / MI_TO_M
+        return float(np.interp(mm, st.mm[ok], row[ok]))
 
     return vbar

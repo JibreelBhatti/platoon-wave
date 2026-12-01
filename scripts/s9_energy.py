@@ -5,6 +5,15 @@ Run from the repo root (needs s0c_wavex.py outputs):
     python3 scripts/s9_energy.py --seeds 1 --n-leaders 50     # quick look
     python3 scripts/s9_energy.py --fuel affine       # conservative fuel model with idle fuel; outputs end in _affine
 
+Sensitivity (paper Sec. 13), each run against the same leaders and seeds, outputs suffixed accordingly:
+    --vbar posted        mean speed as a posted VSL sign would show it: rounded to 10 mph, clipped to 30-70
+    --vbar own           no feed: the truck's own trailing average of the traffic ahead (self-contained)
+    --vbar rds           the corridor's detector stations, interpolated to the truck (wavex.station_lookup);
+                         the WaveX grid is located in mile markers by matching station speeds (printed)
+    --cutin-rate 2       cut-ins per hour at the safe gap (base: ABSORBER.cutin_rate_safe, 1 per hour)
+    --cutin-ell 100      metres of excess gap per e-fold increase in cut-in risk (base: ABSORBER.cutin_ell, 50)
+    --configs idm,absorber   skip the switched absorber (not carried forward) to save a third of the time
+
 For each virtual leader and seed, and each lead-truck configuration ("idm" human-driven, "absorber" always on,
 "switched" absorbing only above ABSORBER.v_switch_mph):
   1. lead truck behind the traffic, with lead-gap cut-ins (controller.simulate_absorber);
@@ -33,13 +42,15 @@ import numpy as np
 import pandas as pd
 
 from platoonwave import config
-from platoonwave.controller import AbsorberParams, CutinParams, pi_gains, safe_swing, simulate_absorber
+from platoonwave.controller import (
+    AbsorberParams, CutinParams, pi_gains, posted_speed, safe_swing, simulate_absorber,
+)
 from platoonwave.energy import (
     CAR_ENERGY, CAR_ENERGY_AFFINE, TRUCK_ENERGY, TRUCK_ENERGY_AFFINE, VehicleEnergy, calibrate_beta, trip_energy,
 )
 from platoonwave.microsim import simulate_string
 from platoonwave.platoon import CouplingRules, FollowerParams, InterCutinParams, simulate_platoon
-from platoonwave.wavex import build_field, mean_speed_lookup
+from platoonwave.wavex import align_stations, build_field, load_rds, mean_speed_lookup, station_lookup
 
 DT = 0.2
 N_CARS = 10          # [DECIDE] cars behind the platoon in which spillover is measured
@@ -60,6 +71,33 @@ def design_wave() -> tuple[float, float]:
     sw = pd.read_csv(config.TABLES / "s0c_wavex_sweep.csv")
     wk = sw[sw["dow"].isin(["Tue", "Wed", "Thu"]) & ~sw["holiday"]]
     return float(np.sqrt(2) * wk["amplitude_ms"].median()), float(2 * np.pi / wk["period_s"].median())
+
+
+def make_vbar(source: str, field, window_s: float):
+    """Mean-speed source for the absorber.
+
+    ideal   trailing mean of the measured speed field at the truck's position (a detector everywhere)
+    posted  the same, rounded to 10 mph and clipped to 30-70 mph, as a variable speed limit sign shows it
+    own     None: simulate_absorber then uses the truck's own trailing average of the traffic ahead
+    rds     the detector stations' trailing mean, interpolated between stations to the truck's position
+    """
+    if source == "rds":
+        st = load_rds(field.date)
+        fit = align_stations(field, st)
+        print(f"detectors: {len(st.mm)} stations (mile {st.mm.min():.1f}-{st.mm.max():.1f}), "
+              f"{len(st.t_s)} updates; grid x = 0 at mile {fit['mm_x0']:.2f}, "
+              f"mean correlation {fit['score']:.2f}")
+        return station_lookup(st, fit["mm_x0"], fit["downstream_sign"], window_s)
+    field_lookup = mean_speed_lookup(field, window_s)
+    if source == "ideal":
+        return field_lookup
+    if source == "posted":
+        def vbar(t: float, x: float) -> float:
+            return float(posted_speed(np.array([field_lookup(t, x)]), 10.0, (30.0, 70.0))[0])
+        return vbar
+    if source == "own":
+        return None
+    raise ValueError(source)
 
 
 def one_run(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn, beta,
@@ -90,12 +128,14 @@ def one_run(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn
         "cars_co2_kg": car_gal * car_e.kg_co2_per_gal,
         "car_miles": car_mi,
         "u_time": float(p.chi.mean()),
+        "lead_fallback_share": float(np.mean(lead.fallback)),
     }
 
 
 def summarize(runs: pd.DataFrame) -> pd.DataFrame:
     """Per-leader means over seeds, then paired differences vs the human-led platoon, 95% across leaders."""
-    cols = ["trucks_gal100_coupled", "trucks_gal100_uncoupled", "lead_gal100", "cars_gal100", "cars_co2_kg"]
+    cols = ["trucks_gal100_coupled", "trucks_gal100_uncoupled", "lead_gal100", "cars_gal100", "cars_co2_kg",
+            "u_time"]
     per = runs.groupby(["leader_id", "config"])[cols].mean().unstack("config")
     rows = []
     for col in cols:
@@ -131,22 +171,43 @@ def main() -> None:
     ap.add_argument("--n-leaders", type=int, default=None)
     ap.add_argument("--fuel", choices=["proportional", "affine"], default="proportional",
                     help="fuel model: proportional to positive wheel work, or affine with idle fuel (conservative)")
+    ap.add_argument("--vbar", choices=["ideal", "posted", "own", "rds"], default="ideal",
+                    help="mean-speed source for the absorber (sensitivity)")
+    ap.add_argument("--cutin-rate", type=float, default=None, help="cut-ins per hour at the safe gap (sensitivity)")
+    ap.add_argument("--cutin-ell", type=float, default=None, help="m of excess gap per e-fold in cut-in risk")
+    ap.add_argument("--configs", default="idm,absorber,switched", help="comma-separated lead-truck configurations")
     args = ap.parse_args()
     truck_e, car_e = (TRUCK_ENERGY_AFFINE, CAR_ENERGY_AFFINE) if args.fuel == "affine" else (TRUCK_ENERGY, CAR_ENERGY)
     suffix = "_affine" if args.fuel == "affine" else ""
+    if args.vbar != "ideal":
+        suffix += f"_vbar-{args.vbar}"
+    if args.cutin_rate is not None:
+        suffix += f"_rate{args.cutin_rate:g}"
+    if args.cutin_ell is not None:
+        suffix += f"_ell{args.cutin_ell:g}"
     config.TABLES.mkdir(parents=True, exist_ok=True)
 
     amp, omega = design_wave()
     pl, ab = config.PLATOON, config.ABSORBER
-    cfgs = {"idm": None, "absorber": absorber_params(amp, omega, False), "switched": absorber_params(amp, omega, True)}
+    all_cfgs = {"idm": None, "absorber": absorber_params(amp, omega, False),
+                "switched": absorber_params(amp, omega, True)}
+    wanted = args.configs.split(",")
+    if "idm" not in wanted or any(c not in all_cfgs for c in wanted):
+        raise SystemExit(f"--configs must include idm and use only {list(all_cfgs)}")
+    cfgs = {k: v for k, v in all_cfgs.items() if k in wanted}
+    rate_safe = args.cutin_rate / 3600.0 if args.cutin_rate is not None else ab.cutin_rate_safe
+    ell = args.cutin_ell if args.cutin_ell is not None else ab.cutin_ell
     follower = FollowerParams(h=pl.h, k_s=pl.k_s, k_v=pl.k_v, k_a=pl.k_a)
     rules = CouplingRules(v_off=pl.v_off, v_on=pl.v_on, t_form=pl.t_form, h_aero=pl.h_aero)
-    lead_cut = CutinParams(rate_safe=ab.cutin_rate_safe, ell=ab.cutin_ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0)
-    inter_cut = InterCutinParams(rate_safe=ab.cutin_rate_safe, ell=ab.cutin_ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0,
+    lead_cut = CutinParams(rate_safe=rate_safe, ell=ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0)
+    inter_cut = InterCutinParams(rate_safe=rate_safe, ell=ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0,
                                  stay_mean_s=pl.cutter_stay_mean_s, exit_ell=pl.cutter_exit_ell)
-    vbar_fn = mean_speed_lookup(build_field(config.WAVEX.date), ab.vbar_window_s)
+    vbar_fn = make_vbar(args.vbar, build_field(config.WAVEX.date), ab.vbar_window_s)
     beta = calibrate_beta()
-    print(f"beta = {beta:.3f}; {N_CARS} cars behind the platoon; switch at {ab.v_switch_mph} mph; fuel model: {args.fuel}")
+    print(f"beta = {beta:.3f}; {N_CARS} cars behind the platoon; switch at {ab.v_switch_mph} mph; "
+          f"fuel model: {args.fuel}; "
+          f"mean speed: {args.vbar}; cut-ins {rate_safe * 3600:g}/h at the safe gap, ell {ell:g} m; "
+          f"configurations: {', '.join(cfgs)}")
 
     leaders = pd.read_parquet(config.DATA_PROCESSED / "virtual_leaders.parquet")
     ids = sorted(leaders["leader_id"].unique())[: args.n_leaders]
