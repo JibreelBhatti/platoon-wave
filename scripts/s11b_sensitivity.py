@@ -5,6 +5,7 @@ Run from the repo root (needs the same inputs as s11_matching.py):
     python3 scripts/s11b_sensitivity.py --n 200           # quicker
     python3 scripts/s11b_sensitivity.py --tornado-only
     python3 scripts/s11b_sensitivity.py --from-runs       # re-summarize the saved runs, no simulation
+    python3 scripts/s11b_sensitivity.py --peaked          # business-day hourly profile (outputs end in _peaked)
 
 1. Tornado: each uncertain input set to the low and then the high end of its range, the others at base.
 2. Global: N Latin hypercube draws over all inputs at once. For every variant: how often adoption
@@ -28,10 +29,14 @@ Inputs varied (ranges in config.MATCH_RANGES, config.ECON_RANGES, and below):
     accounting congestion_days_per_yr (corridor totals only)
     economics  kit_cost, payback_fleet_yr (uncertainty in the kit and the fleet rule; carrier
                differences are modelled, not drawn), savings_coupled, congested_share, fuel_cost_per_mi
-    results    gs_scale (Experiment B's private advantage: noise 0.1 run is about x1.34),
-               public_scale (Experiment A's variants, 2.15-3.17 of 2.65; accounting only)
+    results    gs_scale (the penetration experiment's private advantage, fuel counted to the end of the
+               section: x0.68 with every leader weighted equally, x1.62 counted over the whole run
+               with driver noise 0.1; the posted-limit and own-estimate speed sources, x0.70 and
+               x1.45, fall inside), public_scale (the reach experiment's saving at N = 100: x0.74
+               for the cars' saving under the steepest cut-in setting, x1.65 counted over the whole
+               run; the deterministic and no-cut-in variants, x1.24-1.60, fall inside; accounting only)
 Outputs: results/tables/s11b_tornado.csv, s11b_lhs_runs.csv, s11b_lhs_summary.csv, s11b_prcc.csv
-         results/figures/s11b_sensitivity.png
+         results/figures/s11b_sensitivity.png          (with --peaked, each name ends in _peaked)
 """
 from __future__ import annotations
 
@@ -52,8 +57,8 @@ from platoonwave.adoption import VARIANTS, evaluate_variants
 RANGES = {
     **{k: v for k, v in config.MATCH_RANGES.items()},
     **{k: config.ECON_RANGES[k] for k in ("savings_coupled", "congested_share", "fuel_cost_per_mi")},
-    "gs_scale": (0.8, 1.35),                       # [SIM s10] deterministic .. noise 0.1 (x1.34 at 5%)
-    "public_scale": (2.15 / 2.65, 3.17 / 2.65),    # [SIM s9c] Experiment A variants at N = 100
+    "gs_scale": (0.0082 / 0.0120, 0.0194 / 0.0120),   # [SIM s10] at 5%: per-leader mean .. whole run, noise 0.1
+    "public_scale": (4.47 / 6.02, 2.65 / 1.61),       # [SIM s9, s9c] cars at ell = 25 m .. whole run, N = 100
 }
 LABELS = {"corridor_mi": "shared corridor distance", "truck_share": "truck share of traffic",
           "platoonable_share": "share of miles platoonable", "lead_slow_max_mph": "lead truck's max slow-down",
@@ -64,8 +69,8 @@ LABELS = {"corridor_mi": "shared corridor distance", "truck_share": "truck share
           "owner_operator_share": "owner-operators' share of trucks", "oo_older_share": "owner-operators' older trucks",
           "fleet_older_share": "fleets' older trucks", "payback_oo_yr": "payback owner-operators require",
           "fuel_cost_per_mi": "fuel price", "congestion_days_per_yr": "days a year with the peak",
-          "congested_share": "large fleets' congested share s", "gs_scale": "smoothing saving (Exp. B)",
-          "public_scale": "public saving (Exp. A)"}
+          "congested_share": "large fleets' congested share s", "gs_scale": "own smoothing saving (penetration expt.)",
+          "public_scale": "public saving (reach expt.)"}
 OUTPUTS = ("a_low", "a_low_later", "a_after", "rebate_usd", "usd_per_tonne", "extra_t_per_truck_life",
            "corridor_kt_after", "kit_threshold_sustain")
 HIGH = 0.5                                         # adoption counted as "ends high"
@@ -105,9 +110,16 @@ def configs(x: dict):
     return match, econ
 
 
+_PEAKED = [False]       # traffic profile; set in every worker by _init (spawned workers do not inherit globals)
+
+
+def _init(peaked: bool) -> None:
+    _PEAKED[0] = peaked
+
+
 def evaluate(x: dict) -> pd.DataFrame:
     match, econ = configs(x)
-    summary, _ = evaluate_variants(match, econ, verbose=False, gs_scale=x["gs_scale"],
+    summary, _ = evaluate_variants(match, econ, peaked=_PEAKED[0], verbose=False, gs_scale=x["gs_scale"],
                                    public_scale=x["public_scale"])
     return summary
 
@@ -117,13 +129,13 @@ def _job(args):
     return k, x, evaluate(x)
 
 
-def tornado(workers: int) -> pd.DataFrame:
+def tornado(workers: int, peaked: bool = False) -> pd.DataFrame:
     base = base_values()
     cases = [("base", "", base[next(iter(RANGES))], base)]
     cases += [(name, end, val, {**base, name: val})
               for name, (lo, hi) in RANGES.items() for end, val in (("low", lo), ("high", hi))]
     results = {}
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=(peaked,)) as pool:
         for k, _, summary in pool.map(_job, enumerate(c[3] for c in cases)):
             results[k] = summary.set_index("variant")
     ref = results[0]
@@ -170,7 +182,7 @@ def latin_hypercube(n: int, d: int, rng: np.random.Generator) -> np.ndarray:
     return (np.column_stack([rng.permutation(n) for _ in range(d)]) + rng.random((n, d))) / n
 
 
-def lhs(n: int, workers: int) -> pd.DataFrame:
+def lhs(n: int, workers: int, peaked: bool = False) -> pd.DataFrame:
     names = list(RANGES)
     u = latin_hypercube(n, len(names), np.random.default_rng([config.SIM.base_seed, 51]))
     lo = np.array([RANGES[k][0] for k in names])
@@ -178,7 +190,7 @@ def lhs(n: int, workers: int) -> pd.DataFrame:
     draws = lo + u * (hi - lo)
     jobs = [(k, dict(zip(names, map(float, row)))) for k, row in enumerate(draws)]
     rows, t0 = [], time.time()
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=(peaked,)) as pool:
         futures = [pool.submit(_job, j) for j in jobs]
         for done, f in enumerate(as_completed(futures), 1):
             k, x, summary = f.result()
@@ -327,30 +339,33 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--tornado-only", action="store_true")
     ap.add_argument("--from-runs", action="store_true", help="re-summarize saved tornado and runs; no simulation")
+    ap.add_argument("--peaked", action="store_true", help="business-day hourly profile instead of flat")
     args = ap.parse_args()
+    sfx = "_peaked" if args.peaked else ""
+    print(f"traffic profile: {'business-day peaks' if args.peaked else 'flat'}")
     config.TABLES.mkdir(parents=True, exist_ok=True)
     config.FIGURES.mkdir(parents=True, exist_ok=True)
 
     if args.from_runs:
-        torn = pd.read_csv(config.TABLES / "s11b_tornado.csv")
-        runs = pd.read_csv(config.TABLES / "s11b_lhs_runs.csv")
+        torn = pd.read_csv(config.TABLES / f"s11b_tornado{sfx}.csv")
+        runs = pd.read_csv(config.TABLES / f"s11b_lhs_runs{sfx}.csv")
     else:
         t0 = time.time()
-        torn = tornado(args.workers)
-        torn.to_csv(config.TABLES / "s11b_tornado.csv", index=False)
+        torn = tornado(args.workers, args.peaked)
+        torn.to_csv(config.TABLES / f"s11b_tornado{sfx}.csv", index=False)
         print(f"tornado: {len(RANGES)} inputs x 2 ends in {(time.time() - t0) / 60:.1f} min")
         runs = None
         if not args.tornado_only:
-            runs = lhs(args.n, args.workers)
-            runs.to_csv(config.TABLES / "s11b_lhs_runs.csv", index=False)
+            runs = lhs(args.n, args.workers, args.peaked)
+            runs.to_csv(config.TABLES / f"s11b_lhs_runs{sfx}.csv", index=False)
     pr = None
     if runs is not None:
         summ, pr = summarize(runs)
-        summ.to_csv(config.TABLES / "s11b_lhs_summary.csv", index=False)
-        pr.to_csv(config.TABLES / "s11b_prcc.csv", index=False)
+        summ.to_csv(config.TABLES / f"s11b_lhs_summary{sfx}.csv", index=False)
+        pr.to_csv(config.TABLES / f"s11b_prcc{sfx}.csv", index=False)
         print(f"{runs['draw'].nunique()} draws")
         report(summ, pr)
-    figure(torn, pr, config.FIGURES / "s11b_sensitivity.png")
+    figure(torn, pr, config.FIGURES / f"s11b_sensitivity{sfx}.png")
 
 
 if __name__ == "__main__":
