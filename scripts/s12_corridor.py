@@ -19,16 +19,18 @@ Four parts, each for the base case and across the draws (median and 5th-95th per
      (K -> kit_threshold_start), and how many doublings of cumulative kit production that takes at
      EPA's mobile-source progress ratio of 0.843 (cost falls to 84.3% per doubling).
   4. National order of magnitude (rough): the corridor's saving as a share of its truck CO2, applied
-     to US combination-truck miles on Interstates (FHWA VM-1 2023: 59,441 M rural + 50,897 M urban),
+     to US combination-truck miles on Interstates (FHWA VM-1 2024: 59,367 M rural + 49,968 M urban),
      at the corridor's own fuel per truck-mile. This assumes every Interstate truck-mile looks like
      I-24 (truck density, share congested): rural Interstates are less congested, urban ones more.
 
 Outputs: results/tables/s12_corridor{sfx}.csv (one row per pairing rule and quantity)
+         results/figures/s12_co2_distribution{sfx}.png (recommended design: CO2 saved across the draws)
 """
 from __future__ import annotations
 
 import argparse
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -36,10 +38,11 @@ from platoonwave import config
 
 CAR_T_PER_YR = 4.6                 # [SRC epa_car] typical passenger vehicle, t CO2 a year
 SCC_USD_PER_T = 190.0              # [SRC epa_scc2023] 2020 emissions, 2% near-term discount rate, 2020 dollars
-US_COMBINATION_TRUCKS = 3_482_896  # [SRC fhwa_mv1_2024 via fleetowner] registered in 2024 (illustration only)
+US_COMBINATION_TRUCKS = 3_482_896  # [SRC fhwa_vm1_2024] registered in 2024 (illustration only)
 PROGRESS_RATIO = 0.843             # [SRC epa_learning2016] mobile-source central estimate, cost per doubling
-INTERSTATE_COMBO_MI = (59_441 + 50_897) * 1e6   # [SRC fhwa_vm1_2023] combination trucks, rural + urban Interstate
+INTERSTATE_COMBO_MI = (59_367 + 49_968) * 1e6   # [SRC fhwa_vm1_2024] combination trucks, rural + urban Interstate
 RULES = ("within", "cross_follower", "cross_selfish", "cross_coop")
+GREEN, INK, INK_2, GRID = "#00b894", "#222222", "#6b6b6b", "#ececec"   # as s11_matching.py
 
 
 def q(x: pd.Series) -> tuple[float, float, float]:
@@ -124,6 +127,47 @@ def summarize(base: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def figure(base: pd.DataFrame, runs: pd.DataFrame, profile: str, path) -> None:
+    """Histogram of the corridor CO2 the recommended design saves, across the draws.
+
+    Draws where no truck equips get their own bar left of zero, so the spike neither hides nor merges with
+    draws that save a little.
+    """
+    r = runs[runs["variant"] == "cross_selfish"]
+    kt = r["corridor_kt_after"].to_numpy(float)
+    none = r["a_after"].to_numpy(float) < 1e-3
+    n = len(kt)
+    b = float(base.loc[base["variant"] == "cross_selfish", "corridor_kt_after"].iloc[0])
+    med = float(np.median(kt))
+    bins = np.arange(0.0, np.ceil(kt.max()) + 1.0, 1.0).tolist()
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.hist(kt[~none], bins=bins, weights=np.full((~none).sum(), 100.0 / n), color=GREEN,
+            edgecolor="white", linewidth=0.6)
+    ax.bar(-1.5, 100.0 * none.mean(), width=1.0, color=INK_2, edgecolor="white", linewidth=0.6)
+    ax.annotate(f"no truck equips:\n{100 * none.mean():.0f}% of draws", (-1.0, 50.0 * none.mean()),
+                xytext=(6, 0), textcoords="offset points", fontsize=8, color=INK, va="center")
+    ax.set_xlim(-2.5, float(np.quantile(kt, 0.999)) + 1.0)
+    top = ax.get_ylim()[1]
+    # the left line is labelled on its left, the right line on its right, so close lines never collide
+    lines = sorted(((b, f"base case {b:.1f} kt", "--"), (med, f"median {med:.1f} kt", "-")))
+    for (x, label, ls), side in zip(lines, ("left", "right")):
+        ax.axvline(x, color=INK, lw=1, ls=ls)
+        ax.annotate(label, (x, top * 0.97), xytext=(-4 if side == "left" else 4, 0), textcoords="offset points",
+                    fontsize=8, color=INK, va="top", ha="right" if side == "left" else "left")
+    ax.set_xlabel("CO$_2$ saved on the corridor in the long run (kt a year)", color=INK)
+    ax.set_ylabel("share of draws (%)", color=INK)
+    ax.set_title(f"Recommended design (any fleet, each truck acts for itself), {profile} profile, "
+                 f"{n:,} draws", fontsize=10, color=INK, loc="left")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(colors=INK_2, labelsize=8.5)
+    ax.grid(axis="y", color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Climate value and programme cost (Block I)")
     ap.add_argument("--peaked", action="store_true", help="business-day profile instead of flat")
@@ -138,6 +182,8 @@ def main() -> None:
     out = summarize(base, runs)
     config.TABLES.mkdir(parents=True, exist_ok=True)
     out.to_csv(config.TABLES / f"s12_corridor{sfx}.csv", index=False)
+    config.FIGURES.mkdir(parents=True, exist_ok=True)
+    figure(base, runs, "business-day" if args.peaked else "flat", config.FIGURES / f"s12_co2_distribution{sfx}.png")
     print(f"traffic profile: {'business-day' if args.peaked else 'flat'}; {runs['draw'].nunique()} draws; "
           f"base from s11_matching_summary{sfx}.csv")
     with pd.option_context("display.width", 220, "display.max_rows", None, "display.max_colwidth", 60):

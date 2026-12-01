@@ -20,7 +20,7 @@ within,kit cost fall needed,0.9688257685019857,0.3319838738118978,0.791350300501
 within,doublings of cumulative production,20.30679509605803,2.3622413758755187,9.175677273795992,20.645227406040416,draws not high today
 within,cumulative production multiple,1297043.195673392,5.141708643225728,578.3012265564568,1639965.5684655039,draws not high today
 within,P(within one doubling | not high today),,,,,0.020
-within,US Interstate Mt/yr (rough),0.34927962126035433,0.0,1.467971458763028,4.567200612977948,
+within,US Interstate Mt/yr (rough),0.34610458219743734,0.0,1.4546272312698767,4.525683617792093,
 cross_follower,"equipped share, long run",0.33727433323182665,0.0,0.3392628004226891,0.9999997882096554,
 cross_follower,P(ends >= 50% equipped),,,,,0.333
 cross_follower,"corridor kt/yr, after",9.520624983200864,0.0,8.188560376948377,25.664469366259077,
@@ -42,7 +42,7 @@ cross_follower,kit cost fall needed,0.1542765072413853,0.0,0.41966214393543616,0
 cross_follower,doublings of cumulative production,0.9811140044534036,0.0,3.1860775515369846,9.370338725186437,draws not high today
 cross_follower,cumulative production multiple,1.973989073907597,1.0,9.101331192585393,661.8404150246464,draws not high today
 cross_follower,P(within one doubling | not high today),,,,,0.198
-cross_follower,US Interstate Mt/yr (rough),2.4218737722023524,0.0,3.1722883154660995,9.20796011072982,
+cross_follower,US Interstate Mt/yr (rough),2.399858334243363,0.0,3.1434514217358114,9.124257451708793,
 cross_selfish,"equipped share, long run",0.7107268941834658,0.0,0.8504339786657087,0.9999998800680152,
 cross_selfish,P(ends >= 50% equipped),,,,,0.641
 cross_selfish,"corridor kt/yr, after",19.79761014130883,0.0,18.14392993300038,32.954572656607084,
@@ -64,7 +64,7 @@ cross_selfish,kit cost fall needed,0.057517555497941464,0.0,0.2708705022206483,0
 cross_selfish,doublings of cumulative production,0.3468503350606813,0.0,1.8496811155011437,6.364273162974345,draws not high today
 cross_selfish,cumulative production multiple,1.2717810655474637,1.0,3.6042055189780298,82.38300751317799,draws not high today
 cross_selfish,P(within one doubling | not high today),,,,,0.324
-cross_selfish,US Interstate Mt/yr (rough),5.036151811265139,0.0,7.14138357093336,11.683433292577657,
+cross_selfish,US Interstate Mt/yr (rough),4.990371932468179,0.0,7.076466609218935,11.577227963566296,
 cross_coop,"equipped share, long run",0.7870160320697247,0.0,0.8613457103672932,0.9999998832261433,
 cross_coop,P(ends >= 50% equipped),,,,,0.673
 cross_coop,"corridor kt/yr, after",23.015978064590758,0.0,19.44904630149491,33.85387660977814,
@@ -86,4 +86,4 @@ cross_coop,kit cost fall needed,0.0,0.0,0.2562687780152664,0.6445934295350193,dr
 cross_coop,doublings of cumulative production,0.0,0.0,1.7335820651742893,6.057164045523138,draws not high today
 cross_coop,cumulative production multiple,1.0,1.0,3.325524881492419,66.58678951117209,draws not high today
 cross_coop,P(within one doubling | not high today),,,,,0.337
-cross_coop,US Interstate Mt/yr (rough),5.8548460541795695,0.0,7.629456333658374,12.120197797561584,
+cross_coop,US Interstate Mt/yr (rough),5.801624040074347,0.0,7.560102668532494,12.010022170026607,
