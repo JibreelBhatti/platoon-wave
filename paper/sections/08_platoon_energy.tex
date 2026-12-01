@@ -154,6 +154,13 @@ of the aerodynamic power, about 3\% at $\bar v=20$~m/s, $A=5.15$~m/s and $r=0.8$
   S_C=Y_A-Y_B,\quad S_S=Y_A-Y_C,\quad S_I=Y_B+Y_C-Y_A-Y_D,\quad S_T=Y_A-Y_D=S_C+S_S+S_I ,
   \label{eq:factorial}
 \end{equation}
-the coupling, smoothing and interaction savings. The interaction can be negative. The comparison relevant to a fleet that already platoons is $Y_B-Y_D$, the saving from making its lead truck absorb. \TODO{If the affine fuel model is adopted, add the idle term here and report results under both.}
+the coupling, smoothing and interaction savings. The interaction can be negative. The comparison relevant to a fleet that already platoons is $Y_B-Y_D$, the saving from making its lead truck absorb.
+
+\textbf{Two fuel models.} We call the model above, in which fuel is proportional to positive wheel work, the \emph{proportional} model. Real engines also burn fuel at idle and while coasting, so we also use an \emph{affine} model that adds a constant rate $b$,
+\begin{equation}
+  E_{\mathrm{fuel}}=b\,t+\eta_{\mathrm{inc}}^{-1}\int\max(P,0)\,dt ,
+  \label{eq:affine-fuel}
+\end{equation}
+with $b=0.8$~gallons per hour for a heavy-duty truck and 0.2 for a midsize car \citep{doe_idle}. The incremental efficiency $\eta_{\mathrm{inc}}$ is recalibrated so that fuel use at a steady $v_{\mathrm{ref}}$ is unchanged (0.438 for the truck and 0.282 for the car, against 0.40 and 0.25), so the two models differ only at low speed and in stop-and-go traffic. Smoothing does not reduce the idle term $b\,t$, so percentage savings are smaller under the affine model. We report both and take the affine model as the conservative headline.
 
 \textbf{Validation.} The simulation reproduces the closed forms of this section. The simulated time uptime, distance uptime and effective uptime match Section~\ref{sec:platoon-partial} to within 0.005 over seven wave periods, the coupled fraction under constant cut-in rates matches Eq.~\eqref{eq:renewal} to within 0.03, and a lead truck braking at 6~m/s$^2$ to a stop causes no collision (Appendix~\ref{app:tests}).

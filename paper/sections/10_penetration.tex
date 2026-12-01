@@ -1,0 +1,55 @@
+% sections/10_penetration.tex -- Penetration experiment (Q3): many absorbing trucks in one queue
+\section{Many absorbing trucks: does adoption reinforce itself through traffic?}
+\label{sec:penetration}
+
+Section~\ref{sec:uptime} measured one absorbing truck. If many fleets adopt, every truck shares the road with other absorbers, and the question for Q3 becomes how each truck's saving changes as more trucks absorb. If an absorber saved more when others also absorb, adoption could feed on itself through traffic alone. If it saved less, adoptions would be substitutes, and any self-reinforcing loop would have to come from elsewhere.
+
+\subsection{Method}
+\label{sec:penetration-method}
+
+Behind each of the 200 virtual leaders of Section~\ref{sec:wavex} we place a queue of 100 vehicles, each drawn as a car or a truck in I-24's 30\% truck share \citep{tdot2025}, as in the reach experiment of Section~\ref{sec:results-reach}. At adoption share $a$, a truck absorbs if its own uniform draw $u_k$ is below $a$. The absorbers at a smaller share are therefore also absorbers at every larger one, and every share is compared with $a=0$, all human-driven, for the same leader, the same vehicles and the same random streams. We run $a=0.05$, 0.1, 0.25, 0.3, 0.5 and 1.
+
+Adopting changes exactly one thing, the controller. Every truck is simulated with the lead-truck code of Section~\ref{sec:controller}, with the absorber at $\rho=0.8$ and integral gap control if it adopts and as an ordinary IDM truck if not, and each run of cars between trucks with the microsimulator. No vehicle reacts to anything behind it, so simulating the queue in these pieces equals simulating it at once, which the tests confirm (Appendix~\ref{app:tests}). Every truck, adopting or not, faces the same cut-in process from its own random stream. An absorbing truck is modelled without a coupled follower: in congestion, drafting is worth only 0.03~kg of CO$_2$ per platoon-mile (Section~\ref{sec:results-private-public}), so leaving it out does not change the comparison.
+
+Fuel uses the affine model (Section~\ref{sec:platoon-energy}) and is counted over the whole run, with the leader extended and the queue compared at equal distance travelled, as in Section~\ref{sec:results-reach}. Savings are expressed per mile of the leader's crossing. The base case uses deterministic drivers. Driver noise is costly in this fuel model: at 0.2~m/s$^2$ it costs a steadily driven truck 20--30\% of its fuel. If adopting also removed a driver's own jitter, the absorber would book a large saving that has nothing to do with waves, so in the robustness run every vehicle, absorbing trucks included, gets noise of 0.1~m/s$^2$.
+
+For each share we report the CO$_2$ saved by the whole queue, its split between the absorbing trucks, the other trucks and the cars, the saving per absorbing truck, and the \emph{private advantage}: the percentage of fuel an absorbing truck saves minus the percentage a non-absorbing truck in the same queue saves. The private advantage is what a fleet gains by adopting at share $a$, given that others already have. If it rises with $a$, adoptions reinforce each other; if it falls, they substitute for each other.
+
+\subsection{Results}
+\label{sec:penetration-results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrrrrrr}
+\toprule
+Trucks & Absorbing & Whole queue & Per absorbing & Private & Private & External \\
+absorbing & trucks & (kg/mi) & truck (kg/mi) & advantage (pp) & advantage (gal/mi) & to private \\
+\midrule
+5\%   & 1.4  & $2.16\pm0.43$  & 1.53 (1.00) & $1.63\pm0.17$ & 0.0155 & 8.6 \\
+10\%  & 3.1  & $4.43\pm0.65$  & 1.41 (0.92) & $1.49\pm0.16$ & 0.0130 & 9.6 \\
+25\%  & 7.8  & $10.02\pm1.17$ & 1.28 (0.84) & $1.36\pm0.17$ & 0.0117 & 9.8 \\
+30\%  & 9.5  & $11.76\pm1.30$ & 1.24 (0.81) & $1.25\pm0.17$ & 0.0110 & 10.0 \\
+50\%  & 15.3 & $16.58\pm1.67$ & 1.09 (0.71) & $0.96\pm0.16$ & 0.0082 & 12.0 \\
+100\% & 30.5 & $22.72\pm2.12$ & 0.75 (0.49) & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Many absorbing trucks in one 100-vehicle queue, deterministic drivers, cut-ins on, affine fuel model, 200 virtual leaders. CO$_2$ saved per mile of the leader's crossing, against the same queue with no absorbers. In brackets, the saving per absorbing truck relative to the first absorbers. The private advantage is the percentage of fuel an absorbing truck saves minus that of a non-absorbing truck, in percentage points and in gallons per mile; the external-to-private ratio divides everything else the queue saves by the absorbers' private advantage. Intervals are 95\% across leaders. Computed by \texttt{scripts/s10\_penetration.py}.}
+\label{tab:penetration}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{s10_penetration.png}
+  \caption{Many absorbing trucks in one queue (deterministic drivers, cut-ins on, 100 vehicles, affine fuel model). (a)~CO$_2$ saved by the whole queue and by each group, per mile of the leader's crossing. (b)~Saving per absorbing truck. (c)~Percentage of fuel saved by absorbing trucks, other trucks and cars. Bands are 95\% intervals across 200 virtual leaders.}
+  \label{fig:penetration}
+\end{figure}
+
+\paragraph{Adoptions are substitutes.} The whole queue saves more as more trucks absorb, from 2.2~kg per mile of crossing at 5\% to 22.7~kg at 100\% (Table~\ref{tab:penetration}, Figure~\ref{fig:penetration}a), but with diminishing returns. Each absorbing truck is worth 1.53~kg at 5\% and half as much, 0.75~kg, when every truck absorbs (Figure~\ref{fig:penetration}b). The private advantage falls in step, from 1.63 to 0.96 percentage points between 5\% and 50\%, or from 0.0155 to 0.0082 gallons per mile. The reason is that absorbers share the same waves: a wave that one truck has damped is smaller when it reaches the next, so the next truck has less left to absorb. Each additional absorber therefore makes adopting worth \emph{less} to everyone else. Traffic physics alone produces no tipping point. If adoption reinforces itself, the mechanism must lie elsewhere, which Section~\ref{sec:adoption} finds in partner matching.
+
+\paragraph{Most of the benefit goes to others, increasingly so.} At 5\% adoption, everything the queue saves beyond the absorbers' own advantage is 8.6 times that advantage; at 50\% it is 12 times. As adoption grows, non-absorbing trucks and cars gain from waves damped ahead of them (5.9\% and 4.1\% of their fuel at 50\%; Figure~\ref{fig:penetration}c), while each absorber's own edge shrinks. The externality ratio therefore rises with adoption, which is the classic signature of an underprovided public good.
+
+\paragraph{Robustness.} With driver noise of 0.1~m/s$^2$ on every vehicle, the pattern is the same and slightly stronger: the private advantage falls from 2.19 to 1.46 percentage points between 5\% and 50\% (0.0194 to 0.0117 gallons per mile), the saving per absorbing truck falls from 1.54 to 0.78~kg, and the external-to-private ratio rises from 6.8 to 8.3.
+
+\paragraph{Relation to Section~\ref{sec:uptime}.} The private advantage at 5\%, 0.0155 gallons per mile of crossing, is larger than the 0.0085 gallons per mile a single absorbing lead truck saves in Section~\ref{sec:results-private-public}. The two are measured differently. Section~\ref{sec:uptime} counts the lead truck's own miles directly behind the measured traffic, while here the trucks sit throughout a 100-vehicle queue and the saving is counted over the whole run, per mile of the leader's crossing. \TODO{Finish with the queue-position check (\texttt{check\_s10\_positions.py}).} The adoption model of Section~\ref{sec:adoption} uses the private advantage measured here, because it is the comparison a fleet faces: an absorbing truck against a non-absorbing truck in the same traffic, at the same level of adoption.
+
+\paragraph{Limitations.} The queue is a single lane on a single day, the strongest wave day in the sample, and each leader is run with one seed. Lane changes, which would carry damped and undamped waves between lanes, are not modelled. The 100-vehicle queue matches the base depth of Section~\ref{sec:results-reach}.

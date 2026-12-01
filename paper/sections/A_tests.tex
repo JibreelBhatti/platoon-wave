@@ -4,7 +4,7 @@
 
 The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}. The economic model of Section~\ref{sec:payback} is in \texttt{economics.py}, and the WaveX loader, gap filling, wave statistics and virtual leaders of Section~\ref{sec:wavex} are in \texttt{wavex.py}.
 
-The test suite (\texttt{tests/test\_idm.py}, \texttt{tests/test\_microsim.py}, \texttt{tests/test\_economics.py} and \texttt{tests/test\_wavex.py}, $82$ tests in total) checks the following properties.
+The test suite (\texttt{tests/test\_*.py}, 184 tests in total) checks the following properties. Every test is seeded, so the suite gives the same result on every run.
 
 \textbf{Driver model.}
 \begin{itemize}
@@ -38,4 +38,39 @@ The test suite (\texttt{tests/test\_idm.py}, \texttt{tests/test\_microsim.py}, \
   \item \textbf{Gap filling.} A short interior gap is filled linearly. A gap longer than the limit is left entirely missing, not partly filled, and gaps at the edges are left untouched.
   \item \textbf{Virtual leaders.} In a uniform field a leader moves at the field speed. In a time-varying field its position stays within 1~m of the exact solution. A leader that meets missing data raises an error.
   \item \textbf{Wave statistics.} On a synthetic traveling sine wave, the computed period, wave speed and amplitude match the true values to within 5\%.
+\end{itemize}
+
+\textbf{Absorbing controller.}
+\begin{itemize}
+  \item \textbf{Closed forms.} The residual-gap bound and its filtered version match brute-force evaluation over the tested parameters. The proportional and proportional-integral gap laws reduce to their hand-derived forms, and a sinusoidal lead produces the response predicted by the transfer function.
+  \item \textbf{Behaviour.} Integral control removes the offset caused by a biased mean-speed estimate, and proportional control leaves exactly the predicted offset. The switched absorber drives as the IDM below its switch speed and absorbs above it, and its hysteresis prevents flicker. Rounding and clipping reproduce the posted variable speed limits.
+  \item \textbf{Consistency with the simulator.} With the controller off, a truck in the absorber code matches the same truck in the microsimulator, with and without driver noise. A hard stop causes no collision, and a forced cut-in has the intended geometry.
+  \item \textbf{Cut-ins.} The time to the first cut-in is exponentially distributed at the modelled rate, and the expected number of cut-ins matches its numerical average.
+\end{itemize}
+
+\textbf{Platoon and energy.}
+\begin{itemize}
+  \item \textbf{Following and coupling.} The CACC follower tracks closely and drafts, never amplifies the lead truck's speed changes with feedforward, and avoids collision when the lead truck stops hard. The coupled fraction of time below the dissolve speed, the periodic coupling pattern and the renewal-process uptime under constant cut-in rates match their closed forms. A forced cut-in dissolves the platoon, which re-forms after the cutter leaves.
+  \item \textbf{Energy.} Work at constant speed equals force times distance; braking energy is not recovered and fuel is never negative; a smoother trace at the same mean speed uses less fuel. The drag reduction $\beta$ reproduces $\delta_{\mathrm{ref}}$ at the reference speed, highway fuel economy is plausible, and the factorial decomposition of Eq.~\eqref{eq:factorial} holds exactly.
+  \item \textbf{Affine model.} It matches the proportional model at steady reference speed, burns idle fuel when stopped, shrinks the percentage saving from smoothing, and rejects an idle rate above the highway fuel rate.
+\end{itemize}
+
+\textbf{Reach and penetration experiments.}
+\begin{itemize}
+  \item \textbf{Queue clearing.} The extended leader joins the measured trajectory smoothly and ends at cruising speed, and the absorber's mean-speed estimate follows the data and then the leader.
+  \item \textbf{Equal-distance comparison.} Identical runs give zero saving, a starting offset is not charged, and extra distance is credited at cruising fuel. Queue composition matches the truck share.
+  \item \textbf{Driver noise.} Noise drawn in advance matches noise drawn during the run, a queue simulated in two pieces matches the whole, and noise statistics match the Ornstein--Uhlenbeck process.
+\end{itemize}
+
+\textbf{Partner matching.}
+\begin{itemize}
+  \item \textbf{Kinematics and a published benchmark.} The catch-up geometry is exact, and with air-drag-only fuel the model reproduces \citet{liang2016}: the best catch-up is about 30\% faster than cruise, at a break-even distance ratio of about 12.5.
+  \item \textbf{Value and matching.} A wider gap is never worth more and more headroom never hurts. The greedy matching reaches at least 90\% of the exact maximum-weight matching, and pairs are mutual.
+  \item \textbf{Self-interested pairs.} Each truck's speed change is its best response, checked by brute force. Every pair is voluntary for both trucks, sharing the benefit can only add value, and every pair that forms when only the follower acts also forms when both act for themselves.
+\end{itemize}
+
+\textbf{Adoption and totals.}
+\begin{itemize}
+  \item \textbf{Known answers.} When smoothing alone pays everyone there is no tipping point; with a partner effect and too little smoothing there is one, and the rebate found is minimal. Within-fleet matching ignores other fleets. Older trucks wait for replacement, and the rebate is not credited with adoption that replacement brings anyway. A shorter required payback means fewer trucks equip.
+  \item \textbf{Accounting.} The penetration curves reproduce hand calculations; corridor totals match a hand calculation, are zero with no adoption and add up by source; the kit-cost threshold equals payback times net benefit in a case solvable by hand. The value tables are reproducible.
 \end{itemize}
