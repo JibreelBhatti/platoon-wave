@@ -1,8 +1,7 @@
-numpy
-scipy
-pandas
-matplotlib
-ijson
-pytest
-jupyter
-ipykernel
+# Python 3.10 or newer. Versions are the ones the paper's results were produced with.
+matplotlib==3.11.2
+networkx==3.7
+numpy==2.5.4
+pandas==3.1.1
+pytest==9.2.0
+scipy==1.18.1
