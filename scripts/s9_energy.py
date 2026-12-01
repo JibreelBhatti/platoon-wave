@@ -13,6 +13,12 @@ Sensitivity (paper Sec. 13), each run against the same leaders and seeds, output
     --cutin-rate 2       cut-ins per hour at the safe gap (base: ABSORBER.cutin_rate_safe, 1 per hour)
     --cutin-ell 100      metres of excess gap per e-fold increase in cut-in risk (base: ABSORBER.cutin_ell, 50)
     --configs idm,absorber   skip the switched absorber (not carried forward) to save a third of the time
+    --ev                 also summarize wheel energy as an electric drivetrain would draw it (outputs end in _ev):
+                         positive wheel work minus a share r of the braking energy that regenerative braking
+                         returns to the wheels (round trip: wheels -> battery -> wheels), for r in REGEN.
+                         Energy at the wheels, so the percentage saving does not depend on drivetrain
+                         efficiency. Same mass and drag as the diesel vehicles (a battery truck is heavier;
+                         see paper Sec. 14). r = 0 reproduces the proportional diesel model (a check).
 
 For each virtual leader and seed, and each lead-truck configuration ("idm" human-driven, "absorber" always on,
 "switched" absorbing only above ABSORBER.v_switch_mph):
@@ -100,6 +106,21 @@ def make_vbar(source: str, field, window_s: float):
     raise ValueError(source)
 
 
+# Share of braking energy an electric drivetrain returns to the wheels, round trip (r):
+#   0.15  low: real-world regeneration recovers 15-60% of braking energy to the battery [SRC ev_review2025],
+#         times ~0.88 battery-to-wheels [SRC boretti2013 via wvu], rounded up from 0.13
+#   0.5   typical: a BMW i3's regenerative braking system averaged 60.1% [SRC kers2023], times ~0.88 -> 0.53
+#   0.7   best: round-trip regenerative braking efficiency of a current EV reaches 70% [SRC boretti2013]
+#   0     no regeneration: equals the proportional diesel model (check)
+REGEN = (0.0, 0.15, 0.5, 0.7)
+EV_COLS = [f"{who}_wheel_kwh100_r{r:g}" for who in ("lead", "cars") for r in REGEN]
+
+
+def ev_kwh100(pos_j: float, brake_j: float, miles: float) -> dict[str, float]:
+    """Net wheel energy per 100 miles (kWh) for each regeneration share r: positive work minus r x braking."""
+    return {f"r{r:g}": 100 * (pos_j - r * brake_j) / 3.6e6 / miles for r in REGEN}
+
+
 def one_run(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn, beta,
             truck_e: VehicleEnergy = TRUCK_ENERGY, car_e: VehicleEnergy = CAR_ENERGY) -> dict:
     lead = simulate_absorber(lt, lx, config.TRUCK, lead_cfg, lead_cut, rng=rng, dt=DT, record_every=1, vbar_fn=vbar_fn)
@@ -112,11 +133,16 @@ def one_run(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn
         "fol_on": trip_energy(p.v, p.a, DT, truck_e, b),
     }
     cars = simulate_string(p.t, p.x, [config.CAR] * N_CARS, lead_length=config.TRUCK.length, dt=DT)
-    car_gal = car_mi = 0.0
+    car_gal = car_mi = car_pos = car_brake = 0.0
     for j in range(1, N_CARS + 1):
         ce = trip_energy(cars.v[:, j], cars.a[:, j], DT, car_e)
         car_gal += ce["gallons"]
         car_mi += ce["miles"]
+        car_pos += ce["wheel_pos_J"]
+        car_brake += ce["brake_J"]
+    lo = e["lead_off"]
+    ev = {f"lead_wheel_kwh100_{k}": v for k, v in ev_kwh100(lo["wheel_pos_J"], lo["brake_J"], lo["miles"]).items()}
+    ev.update({f"cars_wheel_kwh100_{k}": v for k, v in ev_kwh100(car_pos, car_brake, car_mi).items()})
     truck_mi = e["lead_on"]["miles"] + e["fol_on"]["miles"]
     return {
         "truck_miles": truck_mi,
@@ -129,13 +155,14 @@ def one_run(lt, lx, lead_cfg, follower, rules, lead_cut, inter_cut, rng, vbar_fn
         "car_miles": car_mi,
         "u_time": float(p.chi.mean()),
         "lead_fallback_share": float(np.mean(lead.fallback)),
+        **ev,
     }
 
 
-def summarize(runs: pd.DataFrame) -> pd.DataFrame:
+def summarize(runs: pd.DataFrame, extra: tuple[str, ...] = ()) -> pd.DataFrame:
     """Per-leader means over seeds, then paired differences vs the human-led platoon, 95% across leaders."""
     cols = ["trucks_gal100_coupled", "trucks_gal100_uncoupled", "lead_gal100", "cars_gal100", "cars_co2_kg",
-            "u_time"]
+            "u_time", *extra]
     per = runs.groupby(["leader_id", "config"])[cols].mean().unstack("config")
     rows = []
     for col in cols:
@@ -176,6 +203,7 @@ def main() -> None:
     ap.add_argument("--cutin-rate", type=float, default=None, help="cut-ins per hour at the safe gap (sensitivity)")
     ap.add_argument("--cutin-ell", type=float, default=None, help="m of excess gap per e-fold in cut-in risk")
     ap.add_argument("--configs", default="idm,absorber,switched", help="comma-separated lead-truck configurations")
+    ap.add_argument("--ev", action="store_true", help="also summarize electric-drivetrain wheel energy (suffix _ev)")
     args = ap.parse_args()
     truck_e, car_e = (TRUCK_ENERGY_AFFINE, CAR_ENERGY_AFFINE) if args.fuel == "affine" else (TRUCK_ENERGY, CAR_ENERGY)
     suffix = "_affine" if args.fuel == "affine" else ""
@@ -185,6 +213,8 @@ def main() -> None:
         suffix += f"_rate{args.cutin_rate:g}"
     if args.cutin_ell is not None:
         suffix += f"_ell{args.cutin_ell:g}"
+    if args.ev:
+        suffix += "_ev"
     config.TABLES.mkdir(parents=True, exist_ok=True)
 
     amp, omega = design_wave()
@@ -227,7 +257,7 @@ def main() -> None:
 
     runs = pd.DataFrame(rows)
     runs.to_csv(config.TABLES / f"s9_energy_runs{suffix}.csv", index=False)
-    summary = summarize(runs)
+    summary = summarize(runs, tuple(EV_COLS) if args.ev else ())
     summary.to_csv(config.TABLES / f"s9_energy_summary{suffix}.csv", index=False)
     fact = factorial_table(runs)
     fact.to_csv(config.TABLES / f"s9_energy_factorial{suffix}.csv", index=False)
