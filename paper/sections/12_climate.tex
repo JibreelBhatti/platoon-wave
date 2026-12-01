@@ -1,0 +1,78 @@
+% sections/12_climate.tex -- Climate benefit and programme cost (Block I, s12)
+\section{Climate benefit and programme cost}
+\label{sec:climate}
+
+This section puts the adoption results of Section~\ref{sec:adoption} into the units that matter for policy: tonnes of CO$_2$ a year, the cost of the one-time rebate per tonne, how far the kit's cost is from making the rebate unnecessary, and a rough national scale. Every quantity is given for the base case and across the 10{,}000 draws of Section~\ref{sec:sens-adoption} (median, and 5th to 95th percentile), flat traffic profile unless stated. Computed by \texttt{scripts/s12\_corridor.py} from the saved outputs of Sections~\ref{sec:adoption} and~\ref{sec:sens-adoption}.
+
+\subsection{CO$_2$ saved on the corridor}
+\label{sec:climate-corridor}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Base case} & \multicolumn{2}{c}{Across draws} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Pairing & kt/yr & Share & Cars & kt/yr, median (5--95\%) & Ends $\geq50\%$ \\
+\midrule
+Within fleets                  & 1.4  & 0.2\% & 300   & 3.5 (0--11.4)  & 1.0\%  \\
+Across fleets, follower only   & 8.2  & 1.3\% & 1{,}780 & 7.5 (0--24.7)  & 30.6\% \\
+Across fleets, each for itself & \textbf{10.4} & \textbf{1.6\%} & \textbf{2{,}260} & \textbf{17.4 (0--32.9)} & \textbf{60.9\%} \\
+Across fleets, cooperative     & 21.9 & 3.5\% & 4{,}750 & 19.0 (0--33.9) & 64.4\% \\
+\midrule
+Each for itself, business-day profile & 19.8 & 3.1\% & 4{,}300 & 18.1 (0--33.0) & 64.1\% \\
+\bottomrule
+\end{tabular}
+\caption{CO$_2$ saved a year on the I-24 corridor in the long run, after any one-time rebate. Share: of the 633~kt a year its trucks emit. Cars: passenger cars whose annual emissions equal the saving, at 4.6~t each \citep{epa_car}. Across draws: all inputs varied jointly (Section~\ref{sec:sens-adoption}); the last column is the share of draws in which at least half the corridor's trucks end up equipped. Computed by \texttt{scripts/s12\_corridor.py}.}
+\label{tab:climate}
+\end{table}
+
+In the base case, the recommended design saves 10.4~kt of CO$_2$ a year on the corridor, 1.6\% of its trucks' emissions and as much as about 2{,}300 passenger cars emit in a year (Table~\ref{tab:climate}). The saving comes from three places: 4.2~kt from drafting, 0.4~kt from the equipped trucks' own smoothing, and 5.8~kt from the traffic behind the absorbers. More than half is therefore public, saved by vehicles that bought nothing. The equipped trucks' own smoothing is small in tonnes, but it is what gets adoption started (Section~\ref{sec:adoption}).
+
+The base case is near the pessimistic end. Across all draws, the median saving is 17.4~kt a year, about 3{,}800 cars, with 6.6~kt from drafting, 0.6~kt from own smoothing and 8.7~kt public. In 14\% of draws no truck equips at all, so the lower end of every range is zero. In those draws the kit is expensive (median \$1{,}770, against \$1{,}312 over all draws), fleets want a faster payback (1.25 against 1.5 years), fuel is cheaper, and the smoothing saving is smaller. In the best 5\% of draws, the design saves more than 33~kt, 7\% of the corridor's truck emissions. The distribution is lopsided rather than spread evenly around the median (Figure~\ref{fig:co2-dist}): adoption tends either not to start or to run on to most of the corridor's trucks, which is the tipping behaviour of Section~\ref{sec:adoption} seen across the inputs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{s12_co2_distribution.png}
+  \caption{CO$_2$ saved a year on the corridor by the recommended design in the long run, across 10{,}000 draws of all inputs, flat profile. The gray bar on the left counts draws in which no truck equips. Dashed line: base case; solid line: median. Computed by \texttt{scripts/s12\_corridor.py}.}
+  \label{fig:co2-dist}
+\end{figure}
+
+\subsection{Programme cost}
+\label{sec:climate-cost}
+
+In the base case no rebate is paid, because no one-time rebate can tip self-interested pairing (Section~\ref{sec:adoption}). The interoperability standard alone brings adoption from 6\% to 36\% and needs no public money beyond setting the standard. Under the business-day profile, the rebate is \$77 per equipping truck. Averaged over all of the corridor's trucks, including those that do not equip while it is offered, that is \$53 per truck, or \$4.62 per tonne of the extra CO$_2$ over the trucks' life.
+
+Across the draws, a rebate is needed in 8.1\% (Section~\ref{sec:sens-adoption}). In those draws the median rebate is \$132 per equipping truck (5--95\%: \$12--\$1{,}161), \$74 per eligible corridor truck, and \$1.59 per tonne (5--95\%: \$0.06--\$76). In 97\% of them the cost per tonne is below EPA's 2023 estimate of the social cost of carbon, \$190 per tonne in 2020 dollars for emissions in 2020 \citep{epa_scc2023}. In no draw is a finite rebate insufficient once a tipping point exists.
+
+For scale, per-truck rebates for fuel-saving equipment already exist: one state's diesel emissions grants paid up to half the cost of idle-reduction equipment, at most \$3{,}000 per truck \citep{mde_dera}, forty times our base-case rebate. EPA's state allocation for such grants is about \$27 million for the current cycle \citep{epa_dera2025}. The research behind the technology cost more: the European multi-brand platooning project had a budget of EUR~25 million \citep{ensemble}, and the CIRCLES traffic-smoothing project began with a \$3.5 million Department of Energy agreement \citep{circles_doe}.
+
+How many distinct trucks would be eligible is not something the model can say, because a truck may drive the corridor daily or twice a year. As a loose upper bound only: if every one of the 3{,}482{,}896 combination trucks registered in the United States in 2024 \citep{fhwa_vm1_2024} were eligible, the business-day programme would cost about \$190 million once, and the median programme across draws that need one about \$260 million.
+
+\subsection{How far the kit is from needing no rebate}
+\label{sec:climate-learning}
+
+Manufactured products get cheaper as more are made. EPA's review of cost learning in vehicle manufacturing recommends a progress ratio of 84.3\% (95\% interval 83.9--84.8\%): each doubling of cumulative production cuts the unit cost to 84.3\% of what it was \citep{epa_learning2016}. The review found no separate estimate for heavy-duty vehicles. Most of the kit is electronics and software on top of existing driver-assistance hardware, which often learn faster, so this rate is conservative.
+
+Section~\ref{sec:adoption} found the kit cost below which adoption starts with no rebate: \$935 in the base case and \$990 under the business-day profile, against today's \$1{,}050. Reaching them takes an 11\% and a 6\% fall in cost, or 0.68 and 0.35 doublings of cumulative production: if 60\% or 27\% more kits are built, anywhere, than have been built so far, I-24 adoption starts on its own. The business-day rebate of \$77 is close to the \$60 gap between today's cost and that threshold, so the rebate effectively pays the first buyers for learning that has not yet happened. Every kit it puts on the road is also more cumulative production, which moves the price further below the \$1{,}064 at which adoption sustains itself, so the upper outcome becomes harder to knock over once reached.
+
+Across the draws in which adoption does not start high today, the median fall needed is 28\%, or about two doublings, and in 30\% of them it is within one doubling. We do not convert the gap into a dollar cost of buying down the learning curve, because that requires the number of kits built to date, which is not published for truck platooning.
+
+\subsection{Travel time}
+\label{sec:climate-time}
+
+An absorbing truck keeps a larger gap, so the traffic behind it passes the end of the measured section slightly later. We measure each vehicle's delay as how much later it passes the section's end than in the run without absorbers, over the same stretch where fuel is counted (Section~\ref{sec:results-reach}). Because the leader's trajectory is fixed data, absorbing can delay the traffic behind it but cannot speed the leader up, so these are delays only.
+
+In the penetration experiment the delay grows in proportion to adoption: 0.9~s per vehicle at 5\%, 6.3~s at 30\%, 10.9~s at 50\% and 21.7~s when every truck absorbs, on a crossing of roughly 6.5 minutes at the lane's mean speed of 34.5~mph. Each absorbing truck adds 65--71 vehicle-seconds of delay to the 100-vehicle queue per crossing, nearly the same at every share. At the base case's 36\% adoption this is about 8~s per vehicle, 2\% of the crossing time. With noisy drivers the delay fades with depth instead: behind a single absorbing platoon, the first ten vehicles are 2.4~s late, but by the hundredth the delay is $0.5\pm0.5$~s and by the two-hundredth it is indistinguishable from zero, because the queue closes up the extra gap. The deterministic penetration experiment is therefore an upper bound.
+
+Valued at \$85 per truck-hour \citep{atri2026} and \$21.80 per person-hour for cars, the federal value for local personal travel \citep{caltrans_vtts}, the queue's delay costs about \$0.75 per absorbing truck per crossing, against about \$1.50 of fuel the queue saves over the 3.7-mile section (at about \$3.40 a gallon: ATRI's \$0.482 per mile at 7 miles per gallon), before counting the CO$_2$. Counting more than one person per car would raise the time cost. For the absorbing truck itself, the extra delay over a non-absorbing truck is about one second per crossing at 5\% adoption, worth about a sixth of its private fuel advantage. The adoption model of Section~\ref{sec:adoption} does not charge this time; a sixth lower smoothing value lies well inside the range of Section~\ref{sec:sens-adoption}. Whether smoother traffic raises a bottleneck's throughput, the main way it could save time, is outside the model (Section~\ref{sec:future}).
+
+\subsection{National order of magnitude}
+\label{sec:climate-national}
+
+As a rough scale only, we apply the corridor's saving, as a share of its trucks' CO$_2$, to the 109~billion miles combination trucks drove on US Interstates in 2024 (59{,}367 million rural and 49{,}968 million urban; \citealp{fhwa_vm1_2024}), at the corridor's own fuel per truck-mile. That rate, 7.0 miles per gallon, matches the national average of 7.1 (192{,}520 million miles on 27{,}066 million gallons; \citealp{fhwa_vm1_2024}). The base case gives 2.6~Mt of CO$_2$ a year, about 570{,}000 cars' worth, and the median across draws 6.8~Mt (5--95\%: 0--11.5). Combination trucks emit about 276~Mt a year in total, so this is 1--2.5\% of their emissions.
+
+This assumes every Interstate truck-mile looks like I-24: the same truck density and the same share of miles in congestion. Rural Interstates are less congested and have fewer partners within reach, which would lower the saving; urban ones are more congested, which would raise the public part. Validating the extrapolation corridor by corridor is left to future work (Section~\ref{sec:future}).
+
+\paragraph{Is it worth it?} On one corridor, 10--17~kt a year is small: 1.6\% of its trucks' emissions in the base case and 4.3\% in the median draw. But the standard costs no public money, a rebate where one is needed costs about a hundredth of the social cost of carbon per tonne, and most of the benefit goes to the traffic around the trucks. Scaled to the Interstate system, the same mechanism is worth millions of tonnes a year.
