@@ -29,7 +29,11 @@ share, and adopting changes exactly one thing, the controller:
 An absorbing truck is modelled on its own, without a coupled follower: in congestion drafting is worth 0.03 kg CO2 per
 platoon-mile (Figure 3), so leaving it out changes nothing here.
 
-What it measures, per share a, paired with a = 0 at equal distance travelled (platoonwave.experiment):
+Fuel is counted two ways (platoonwave.experiment): up to the end of the measured section, compared at
+equal distance and equal speed (the base), and over the whole run including the made-up speed-up after
+the crossing, compared at equal distance ("whole", the upper end of the range).
+
+What it measures, per share a, paired with a = 0 (platoonwave.experiment):
     total     CO2 saved by the whole queue, per mile of the leader's crossing
     groups    the same, split into the absorbing trucks themselves, other (non-absorbing) trucks, cars
     per abs.  total divided by the number of absorbing trucks: how much each absorber is worth
@@ -38,9 +42,10 @@ What it measures, per share a, paired with a = 0 at equal distance travelled (pl
               (a tipping point is possible); if it falls, others' absorbers are a substitute for one's own.
 
 Outputs (suffixes _noise<sigma>, _quiet, _nocut, _n<N>, _proportional, matching the flags)
-    results/tables/s10_penetration_runs.csv      one row per leader x seed x share x vehicle
-    results/tables/s10_penetration_summary.csv   one row per share
-    results/figures/s10_penetration.png
+    results/tables/s10_penetration_runs.csv      one row per leader x seed x share x vehicle (both counts)
+    results/tables/s10_penetration_summary.csv   one row per share, fuel counted up to the section's end
+    results/tables/s10_penetration_summary_whole.csv   the same, fuel counted over the whole run
+    results/figures/s10_penetration.png          (section count)
 """
 from __future__ import annotations
 
@@ -61,7 +66,8 @@ from platoonwave.energy import (
     CAR_ENERGY, CAR_ENERGY_AFFINE, MILE, TRUCK_ENERGY, TRUCK_ENERGY_AFFINE, steady_gal_per_mile, trip_energy,
 )
 from platoonwave.experiment import (
-    absorber_params, composition, design_wave, equal_distance_saving, extend_leader, vbar_with_extension,
+    COUNTS, absorber_params, composition, count_columns, design_wave, equal_state_saving, extend_leader,
+    section_fuel, vbar_with_extension,
 )
 from platoonwave.microsim import OUNoise, simulate_string
 from platoonwave.wavex import build_field, mean_speed_lookup
@@ -159,6 +165,7 @@ def simulate_leader(lid: int, seed: int, lt: np.ndarray, lx: np.ndarray, st: Set
         gen = OUNoise(st.n_queue, st.sigma, NOISE_TAU, DT, np.random.default_rng(base + [11]))
         noise = np.array([gen.step() for _ in range(steps)])
 
+    x_end = float(lx[-1])                                             # end of the measured section
     rows = []
     for share in st.shares:
         adopters = is_truck & (u < share)
@@ -170,7 +177,7 @@ def simulate_leader(lid: int, seed: int, lt: np.ndarray, lx: np.ndarray, st: Set
                          "is_truck": bool(is_truck[k]), "adopter": bool(adopters[k]),
                          "gallons": e["gallons"], "x_start": float(x[0]), "x_end": float(x[-1]),
                          "ss_gal_per_mi": steady_gal_per_mile(veh, max(float(v[-1]), 0.5)),
-                         "kg_per_gal": veh.kg_co2_per_gal})
+                         "kg_per_gal": veh.kg_co2_per_gal, **section_fuel(x, v, a, DT, veh, x_end)})
     return lid, seed, (lx[-1] - lx[0]) / MILE, rows
 
 
@@ -195,16 +202,23 @@ def ci95(x: pd.Series) -> float:
     return float(1.96 * x.std() / np.sqrt(len(x))) if len(x) > 1 else np.nan
 
 
-def paired_savings(runs: pd.DataFrame) -> pd.DataFrame:
-    """Each vehicle's saving at every share > 0 against the same vehicle at share 0."""
-    runs = runs.assign(dist=runs["x_end"] - runs["x_start"])
+def paired_savings(runs: pd.DataFrame, count: str = "whole") -> pd.DataFrame:
+    """Each vehicle's saving at every share > 0 against the same vehicle at share 0.
+
+    count "section": fuel up to the end of the measured section, at equal distance and speed (the base case);
+    "whole": over the whole run, at equal distance (the default, so the run tables of older versions still work).
+    """
+    c = count_columns(count)
+    dist = runs["x_end"] - runs["x_start"] if c["dist"] is None else runs[c["dist"]]
+    ke = 0.0 if c["ke"] is None else runs[c["ke"]]
+    runs = runs.assign(g=runs[c["gallons"]], dist=dist, ss=runs[c["ss"]], ke=ke)
     key = ["leader_id", "seed", "pos"]
-    base = runs.loc[runs["share"] == 0, key + ["gallons", "dist"]]
+    base = runs.loc[runs["share"] == 0, key + ["g", "dist", "ke"]]
     other = runs[runs["share"] > 0].merge(base, on=key, how="left", suffixes=("", "_0"))
-    other["d_gal"] = equal_distance_saving(other["gallons_0"], other["dist_0"], other["gallons"], other["dist"],
-                                           other["ss_gal_per_mi"])
+    other["d_gal"] = equal_state_saving(other["g_0"], other["dist_0"], other["ke_0"], other["g"], other["dist"],
+                                        other["ke"], other["ss"])
     other["d_kg"] = other["d_gal"] * other["kg_per_gal"]
-    other["d_pct"] = 100 * other["d_gal"] / other["gallons_0"]
+    other["d_pct"] = 100 * other["d_gal"] / other["g_0"]
     other["group"] = np.where(other["adopter"], "absorbing trucks",
                               np.where(other["is_truck"], "other trucks", "cars"))
     return other
@@ -241,6 +255,17 @@ def summarize(pr: pd.DataFrame, seg_miles: dict[int, float]) -> pd.DataFrame:
         row["kg_per_absorber_ci"] = 1.96 * float(np.nanstd(boot))
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def advantage_by_leader(pr: pd.DataFrame, seg_miles: dict[int, float]) -> pd.Series:
+    """Private advantage in gal per mile of crossing, each leader weighted equally (as check_s10_section.py).
+
+    For comparison only: the adoption model uses the summary's ratio of totals (adoption.curves_from_tables),
+    which weights every truck equally. Leaders with no absorbing or no other truck at a share are left out.
+    """
+    t = pr[pr["is_truck"]].assign(g=lambda d: d["d_gal"] / d["leader_id"].map(seg_miles))
+    per = t.groupby(["share", "leader_id", "adopter"])["g"].mean().unstack("adopter").dropna()
+    return (per[True] - per[False]).groupby("share").mean()
 
 
 # ---------------------------------------------------------------------------
@@ -341,8 +366,11 @@ def main() -> None:
     config.TABLES.mkdir(parents=True, exist_ok=True)
     config.FIGURES.mkdir(parents=True, exist_ok=True)
     runs.to_csv(config.TABLES / f"s10_penetration_runs{sfx}.csv", index=False)
-    sm = summarize(paired_savings(runs), seg_miles)
+    pairs = {c: paired_savings(runs, c) for c in COUNTS}
+    sms = {c: summarize(pairs[c], seg_miles) for c in COUNTS}
+    sm = sms["section"]
     sm.to_csv(config.TABLES / f"s10_penetration_summary{sfx}.csv", index=False)
+    sms["whole"].to_csv(config.TABLES / f"s10_penetration_summary{sfx}_whole.csv", index=False)
     drivers = "deterministic" if st.sigma == 0 else f"noise {st.sigma:g} m/s²" + (", quiet absorbers" if
                                                                                     st.quiet_absorbers else "")
     note = f"{drivers}, cut-ins {'on' if st.cutins else 'off'}, {st.n_queue} vehicles, {args.fuel} fuel model"
@@ -352,7 +380,31 @@ def main() -> None:
     cols = ["share", "n_absorbing", "kg", "kg_ci", "kg_abs", "kg_other", "kg_cars", "kg_per_absorber",
             "kg_per_absorber_ci", "pct_abs", "pct_other", "pct_cars", "gap", "gap_ci"]
     with pd.option_context("display.width", 200):
-        print(sm[cols].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+        for c in COUNTS:
+            what = "up to the end of the section (base)" if c == "section" else "over the whole run"
+            print(f"\nfuel counted {what}:")
+            print(sms[c][cols].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+
+    # The adoption model's input, both counts, and the same with every leader weighted equally
+    kg_per_gal = (TRUCK_ENERGY_AFFINE if st.fuel == "affine" else TRUCK_ENERGY).kg_co2_per_gal
+    adv = pd.DataFrame({"share": sm["share"]})
+    for c in COUNTS:
+        d = sms[c]
+        n_trucks = float(d["n_absorbing"].iloc[-1]) / float(d["share"].iloc[-1])
+        n_other = n_trucks - d["n_absorbing"]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            adv[f"{c}: per truck"] = ((d["kg_abs"] / d["n_absorbing"] - d["kg_other"] / n_other)
+                                      / kg_per_gal).where(n_other > 0.5).to_numpy()
+        adv[f"{c}: per leader"] = adv["share"].map(advantage_by_leader(pairs[c], seg_miles))
+    ke = pairs["section"].assign(k=lambda d: (d["ke"] - d["ke_0"]) / d["leader_id"].map(seg_miles))
+    ke = ke[ke["is_truck"]].groupby(["share", "adopter"])["k"].mean().reset_index()
+    for flag, who in ((True, "absorbers"), (False, "others")):
+        part = ke[ke["adopter"] == flag]
+        adv[f"section: kinetic term, {who}"] = adv["share"].map(dict(zip(part["share"], part["k"])))
+    print("\nprivate advantage, gal per mile of crossing (per truck = the adoption model's input; per leader = "
+          "check_s10_section.py's average; kinetic term = part of the section saving from the speed at the cut):")
+    with pd.option_context("display.width", 220, "display.max_columns", None):
+        print(adv.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
 
 
 if __name__ == "__main__":

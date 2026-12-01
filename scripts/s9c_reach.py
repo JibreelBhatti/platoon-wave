@@ -13,14 +13,17 @@ absorber-led runs of one leader and seed see the same vehicles and the same nois
 
 The set-up and the measurement are shared with s10_penetration.py (platoonwave/experiment.py):
 after its crossing the virtual leader speeds up to free flow so the queue clears without new waves;
-each vehicle's fuel is counted over the whole run; and the two runs are compared at equal distance
-travelled. The total is expressed per mile of the leader's crossing, the platoon-mile.
+each vehicle's fuel is counted up to the end of the measured section and the two runs are compared at
+equal distance and equal speed (the base), and also over the whole run at equal distance ("whole", the
+upper end of the range). The total is expressed per mile of the leader's crossing, the platoon-mile.
 
 Outputs (suffixes: _proportional, _noise<sigma>, _trucks<share>, _n<N>, _nocut, matching the flags)
-    results/tables/s9c_reach_runs.csv         one row per leader x seed x config x position
+    results/tables/s9c_reach_runs.csv         one row per leader x seed x config x position (both counts)
     results/tables/s9c_reach_position.csv     paired saving by position, cars and trucks separately
     results/tables/s9c_reach_cumulative.csv   kg CO2 saved per platoon-mile by the first N vehicles
     results/figures/s9c_reach.png
+The position and cumulative tables and the figure use the section count; the same tables with the
+whole-run count end in _whole (e.g. s9c_reach_cumulative_noise0.2_whole.csv).
 """
 from __future__ import annotations
 
@@ -38,7 +41,8 @@ from platoonwave.energy import (
     trip_energy,
 )
 from platoonwave.experiment import (
-    absorber_params, composition, design_wave, equal_distance_saving, extend_leader, vbar_with_extension,
+    COUNTS, absorber_params, composition, count_columns, design_wave, equal_state_saving, extend_leader,
+    section_fuel, vbar_with_extension,
 )
 from platoonwave.microsim import simulate_string
 from platoonwave.platoon import CouplingRules, FollowerParams, InterCutinParams, simulate_platoon
@@ -59,7 +63,7 @@ INK, INK_2 = "#222222", "#6b6b6b"
 # ---------------------------------------------------------------------------
 def one_run(lt, lx, x0, x1, lead_cfg, follower, rules, lead_cut, inter_cut, rng, noise_rng, vbar_fn,
             params, sigma, truck_e: VehicleEnergy, car_e: VehicleEnergy) -> list[dict]:
-    """Fuel of every vehicle behind the platoon over the whole run, plus diagnostics."""
+    """Fuel of every vehicle behind the platoon, over the whole run and up to x1, plus diagnostics."""
     lead = simulate_absorber(lt, lx, config.TRUCK, lead_cfg, lead_cut, rng=rng, dt=DT, record_every=1, vbar_fn=vbar_fn)
     p = simulate_platoon(lead.t, lead.x, lead.v, lead.a, config.TRUCK, follower, rules, inter_cut, rng=rng, dt=DT)
     s = simulate_string(p.t, p.x, params, lead_length=config.TRUCK.length, dt=DT,
@@ -78,28 +82,34 @@ def one_run(lt, lx, x0, x1, lead_cfg, follower, rules, lead_cut, inter_cut, rng,
                      "ss_gal_per_mi": steady_gal_per_mile(veh, max(float(vj[-1]), 0.5)),
                      "kg_per_gal": veh.kg_co2_per_gal,
                      "v_std": float(vj[inside].std()) if inside.any() else np.nan,
-                     "min_gap_m": float(np.min(s.x[:, j - 1] - xj - length_ahead))})
+                     "min_gap_m": float(np.min(s.x[:, j - 1] - xj - length_ahead)),
+                     **section_fuel(xj, vj, aj, DT, veh, x1)})
     return rows
 
 
 # ---------------------------------------------------------------------------
 # 2. Summaries: paired by leader, seed and position (same vehicle, same noise)
 # ---------------------------------------------------------------------------
-def paired(runs: pd.DataFrame, seg_miles: dict[int, float]) -> pd.DataFrame:
+def paired(runs: pd.DataFrame, seg_miles: dict[int, float], count: str = "whole") -> pd.DataFrame:
     """One row per leader x seed x position: the absorber's saving for that vehicle.
 
-    The two runs are compared at equal distance travelled (experiment.equal_distance_saving). pct is
-    the saving as a share of the fuel the vehicle would use over one platoon-mile at its own average rate.
+    count "section": fuel up to the end of the measured section, at equal distance and speed (the base case);
+    "whole": over the whole run, at equal distance (the default, so the run tables of older versions still work).
+    See experiment.py. pct is the saving as a share of the fuel the vehicle would use over one platoon-mile
+    at its own average rate over the whole run.
     """
+    c = count_columns(count)
+    runs = runs.assign(g=runs[c["gallons"]], ss=runs[c["ss"]],
+                       dist=runs["x_end"] - runs["x_start"] if c["dist"] is None else runs[c["dist"]],
+                       ke=0.0 if c["ke"] is None else runs[c["ke"]])
     key = ["leader_id", "seed", "pos"]
     w = runs.pivot_table(index=key, columns="config",
-                         values=["gallons", "miles", "x_start", "x_end", "ss_gal_per_mi", "v_std", "kg_per_gal"])
+                         values=["g", "dist", "ke", "gallons", "miles", "ss", "v_std", "kg_per_gal"])
     out = pd.DataFrame(index=w.index)
     out["is_truck"] = runs[runs.config == "idm"].set_index(key)["is_truck"]
-    dist = {c: w[("x_end", c)] - w[("x_start", c)] for c in ("idm", "absorber")}
-    out["d_dist_m"] = dist["idm"] - dist["absorber"]
-    out["d_gal"] = equal_distance_saving(w[("gallons", "idm")], dist["idm"], w[("gallons", "absorber")],
-                                         dist["absorber"], w[("ss_gal_per_mi", "absorber")])
+    out["d_dist_m"] = w[("dist", "idm")] - w[("dist", "absorber")]
+    out["d_gal"] = equal_state_saving(w[("g", "idm")], w[("dist", "idm")], w[("ke", "idm")], w[("g", "absorber")],
+                                      w[("dist", "absorber")], w[("ke", "absorber")], w[("ss", "absorber")])
     out["d_kg"] = out["d_gal"] * w[("kg_per_gal", "idm")]
     seg = out.index.get_level_values("leader_id").map(seg_miles).to_numpy()
     rate = w[("gallons", "idm")] / w[("miles", "idm")]
@@ -262,18 +272,24 @@ def main() -> None:
     unsteady = int((runs["a_end"] > 0.05).sum())
     if unsteady and args.noise == 0:
         print(f"WARNING: {unsteady} vehicle-runs still accelerating at the end; extend the leader further")
-    pr = paired(runs, seg_miles)
-    pos = by_position(pr, v_std_lead)
-    cum = cumulative(pr, seg_miles)
-    pos.to_csv(config.TABLES / f"s9c_reach_position{sfx}.csv", index=False)
-    cum.to_csv(config.TABLES / f"s9c_reach_cumulative{sfx}.csv", index=False)
+    poss, cums = {}, {}
+    for c in COUNTS:
+        pr = paired(runs, seg_miles, c)
+        poss[c], cums[c] = by_position(pr, v_std_lead), cumulative(pr, seg_miles)
+        tail = "" if c == "section" else "_whole"
+        poss[c].to_csv(config.TABLES / f"s9c_reach_position{sfx}{tail}.csv", index=False)
+        cums[c].to_csv(config.TABLES / f"s9c_reach_cumulative{sfx}{tail}.csv", index=False)
+    pos, cum = poss["section"], cums["section"]
     note = (f"{'deterministic' if args.noise == 0 else f'noise {args.noise:g} m/s²'}, "
             f"{args.truck_share:.0%} trucks, {args.fuel} fuel model{', no cut-ins' if args.no_cutins else ''}")
     figure(pos, cum, note, config.FIGURES / f"s9c_reach{sfx}.png")
 
     print(f"\nclosest approach in any run: {runs['min_gap_m'].min():.2f} m (negative = collision)")
-    print("\nkg CO2 saved per platoon-mile by the first N vehicles (mean, 95% across leaders):")
+    print("\nkg CO2 saved per platoon-mile by the first N vehicles (mean, 95% across leaders), fuel counted up to the "
+          "end of the section (base):")
     print(cum.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    print("\nthe same, fuel counted over the whole run:")
+    print(cums["whole"].to_string(index=False, float_format=lambda x: f"{x:.3f}"))
     print("\nsaving per vehicle by position (% of its fuel) and wave size relative to the observed leader:")
     show = pos.pivot_table(index="bin", columns="is_truck", values="d_pct").rename(columns={False: "cars_%",
                                                                                         True: "trucks_%"})

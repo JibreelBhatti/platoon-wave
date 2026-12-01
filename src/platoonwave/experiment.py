@@ -9,9 +9,17 @@ the same way:
   * after its crossing the virtual leader speeds up gently to V_CLEAR, above the critical
     speed of both vehicle types, until every wave has left the queue (extend_leader). The
     absorber's mean-speed estimate then follows the leader's own speed (vbar_with_extension);
-  * each vehicle's fuel is counted over the whole run, and the two runs are compared at equal
-    distance travelled (equal_distance_saving). Both runs start at the same speed and end
-    cruising at V_CLEAR, so the only remaining difference is how far each vehicle went.
+  * each vehicle's fuel is counted from its start until it reaches the end of the measured section
+    (the leader's last recorded position; section_fuel). Waves in congestion travel backwards along
+    the road, so by then every vehicle has met all of the waves of the recorded crossing; what is
+    left is the made-up speed-up, a single event per run that would otherwise be divided by the
+    crossing's miles as if it recurred on every mile. The two runs are compared at equal distance
+    travelled (equal_distance_saving) and, through the kinetic energy each vehicle carries out of
+    the section, at equal speed (kinetic_gal): after the section every vehicle speeds up to the same
+    V_CLEAR, so one that leaves faster needs that much less fuel later.
+  * the scripts also keep the count over the whole run ("whole"), which ends with every vehicle
+    cruising at V_CLEAR and so needs only the distance correction. It credits the absorbers with
+    their gentler response to the speed-up as well, and serves as the upper end of the range.
 """
 from __future__ import annotations
 
@@ -22,7 +30,7 @@ import pandas as pd
 
 from . import config
 from .controller import AbsorberParams, pi_gains, safe_swing
-from .energy import MILE
+from .energy import MILE, VehicleEnergy, steady_gal_per_mile, trip_energy
 
 MPH = config.MPH_TO_MS
 V_CLEAR = 25.0          # m/s, leader's speed after its crossing (above both critical speeds)
@@ -104,3 +112,46 @@ def equal_distance_saving(gal_base, dist_base_m, gal, dist_m, gal_per_mi_cruise)
     one that travelled more is credited for the excess. Works elementwise on arrays and Series.
     """
     return gal_base - (gal + (dist_base_m - dist_m) / MILE * gal_per_mi_cruise)
+
+COUNTS = ("section", "whole")    # fuel counted up to the end of the measured section (base), or over the whole run
+
+
+def kinetic_gal(veh: VehicleEnergy, v) -> np.ndarray | float:
+    """Fuel the vehicle's engine spends to bring it from rest to speed v (m/s): its kinetic energy as fuel."""
+    return 0.5 * veh.mass_kg * np.square(v) / veh.efficiency / (veh.mj_per_gal * 1e6)
+
+
+def section_fuel(x: np.ndarray, v: np.ndarray, a: np.ndarray, dt: float, veh: VehicleEnergy, x_end: float) -> dict:
+    """Fuel of one vehicle from its start until it first reaches x_end (the end of the measured section).
+
+    The trace is cut at m, the first sample at or past x_end: fuel over samples [0, m) (time m*dt, as
+    trip_energy counts it) and distance x[m] - x[0]. Positions never decrease, so the cut is unique.
+    Returns gallons_sec, dist_sec (m), v_sec (speed at the cut), ss_gal_per_mi_sec (cruising fuel per
+    mile at that speed, for equal_distance_saving) and ke_gal_sec (kinetic_gal at the cut).
+    """
+    m = int(np.searchsorted(x, x_end))
+    if m < 1 or m >= len(x):
+        raise ValueError(f"vehicle never reaches the end of the section (x_end={x_end:.0f} m, "
+                         f"trace {x[0]:.0f}..{x[-1]:.0f} m); extend the leader further")
+    v_cut = float(v[m])
+    return {"gallons_sec": trip_energy(v[:m], a[:m], dt, veh)["gallons"], "dist_sec": float(x[m] - x[0]),
+            "v_sec": v_cut, "ss_gal_per_mi_sec": steady_gal_per_mile(veh, max(v_cut, 0.5)),
+            "ke_gal_sec": float(kinetic_gal(veh, v_cut))}
+
+
+def count_columns(count: str) -> dict[str, str | None]:
+    """Run-table columns for each fuel count: gallons, distance (None: x_end - x_start), cruise rate, kinetic term."""
+    if count == "section":
+        return {"gallons": "gallons_sec", "dist": "dist_sec", "ss": "ss_gal_per_mi_sec", "ke": "ke_gal_sec"}
+    if count == "whole":
+        return {"gallons": "gallons", "dist": None, "ss": "ss_gal_per_mi", "ke": None}
+    raise ValueError(f"count must be one of {COUNTS}, not {count!r}")
+
+
+def equal_state_saving(gal_base, dist_base_m, ke_base, gal, dist_m, ke, gal_per_mi_cruise):
+    """equal_distance_saving, plus the difference in kinetic energy (as fuel) the vehicle carries at the end.
+
+    For a count that stops mid-run: a run that ends faster than the base run is credited with the fuel the
+    base run would still need to reach that speed, and one that ends slower is charged it.
+    """
+    return equal_distance_saving(gal_base, dist_base_m, gal, dist_m, gal_per_mi_cruise) - ke_base + ke
