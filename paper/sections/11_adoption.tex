@@ -1,0 +1,109 @@
+% sections/11_adoption.tex -- Adoption with partner matching and the one-time incentive (Block H, s11)
+\section{Adoption: partner matching and a one-time incentive}
+\label{sec:adoption}
+
+Section~\ref{sec:penetration} found that absorbing trucks are substitutes: each additional absorber makes adopting worth less to the next fleet. Traffic physics alone therefore cannot carry adoption past a tipping point. Platooning works the other way. An equipped truck can only draft behind, or be drafted by, another equipped truck, so every truck that equips makes equipping worth more to the others. This section asks whether that partner effect is strong enough to make adoption self-sustaining once it is reached, and if so, what is the smallest one-time incentive that gets it there. The design rules out mandates, ongoing subsidies and any agreement between carriers that must be kept up: the incentive is paid once, and afterwards every carrier acts in its own interest.
+
+\subsection{The intervention}
+\label{sec:adoption-design}
+
+The intervention has three parts. First, an \emph{interoperability standard}, so that any two equipped trucks can couple whatever their make or fleet, as the European multi-brand platooning project demonstrated \citep{ensemble}. Second, \emph{self-interested matching}: two trucks from different fleets platoon whenever each gains by it, with no payments between them. Third, \emph{absorbing on every equipped truck}: whenever an equipped truck is not following in a platoon, it drives with the absorber of Section~\ref{sec:controller}. Absorbing is in each fleet's own interest (Section~\ref{sec:results-private-public}), so it needs no further incentive, and its public benefit comes with it.
+
+We compare four ways trucks may pair. \emph{Within fleets}: a truck may only pair with trucks of its own fleet. \emph{Across fleets, follower only}: any two equipped trucks may pair, but the leader never slows to let a follower catch up; the follower decides alone. This is a pessimistic bound for pairing without an agreement. \emph{Across fleets, each for itself}: the recommended design. The leader chooses whether and how much to slow, knowing how the follower will respond, and the follower then speeds up as far as is best for itself; either may decline. A leader slows only when that raises its own value, typically when the follower could not close the gap alone, because without a platoon the leader saves nothing either. \emph{Across fleets, cooperative}: the pair chooses both speeds to maximize their joint value, as a single fleet would. This requires carriers to share the benefit, which the design does not assume; it serves as an upper bound.
+
+\subsection{Partner matching}
+\label{sec:adoption-matching}
+
+We model the 133-mile I-24 corridor between Nashville (I-40) and Chattanooga (I-75) \citep{tdot_ramps}. Equipped trucks enter one direction at random times, at the corridor's truck volume times the equipped share. Two trucks entering $\Delta t$ apart can platoon if the rear one catches up before the corridor ends. The front truck slows by up to 5~mph \citep[cf.][]{liang2016} and the rear truck speeds up by its headroom above 65~mph: none for the 23\% of trucks governed at or below 65~mph, 3~mph for 26\%, and 5~mph for the rest \citep{ccj2022}. They then drive coupled for the remaining distance. The pair's value is the drafting fuel saved over that distance, at the uptime the traffic allows, minus the extra fuel of catching up, the time the leader loses (valued at \$85 per hour \citep{atri2026}) and the driver incentive per coupled mile \citep{nacfe2016}. The follower's earlier arrival is not credited: a fleet that cruises at 65~mph has already judged that arriving earlier is not worth the fuel. Trucks are matched greedily in order of entry, each with the partner behind it that gives the largest positive value; tests check the greedy rule against the exact optimum (Appendix~\ref{app:tests}). Table~\ref{tab:adoption-params} lists the inputs.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{6.2cm}lp{5.2cm}}
+\toprule
+Input & Value & Source \\
+\midrule
+Corridor length & 133 mi & \citet{tdot_ramps} \\
+Traffic, two-way AADT & 35{,}740 & \citet{aaroads_i24} \\
+Combination-truck share & 25\% & \citet{fhwa_tc3,mafc_i24} \\
+Share of miles suitable for platooning, $\psi$ & 0.557 & \citet{lammert2018} \\
+Lead truck's largest slow-down & 5 mph & assumed \\
+Follower headroom above 65 mph & 0 / 3 / 5 mph (23 / 26 / 51\%) & \citet{fhwa_fff2013,ccj2022} \\
+Cost of a truck-hour & \$85 & \citet{atri2026} \\
+Follower's share of the pair's drafting saving & 0.71 & \citet{nacfe2016} \\
+Coupled uptime in congestion & 0.267 & Section~\ref{sec:results-uptime} \\
+Congested miles; peak hours a day; peak days a year & 35.4 mi; 4; 260 & \citet{tdot_smart,tdot_bottleneck2022}; assumed \\
+Large fleets & 10, each 0.25--5\% of corridor trucks & assumed; \citet{ttnews2025} \\
+Owner-operators' share of trucks & 17\% & \citet{ooida_facts,oliverwyman2025} \\
+Older trucks (no collision avoidance or adaptive cruise) & 85\% of owner-operators, 15\% of fleets & \citet{ooida2022}; assumed \\
+Extra cost for an older truck & \$1{,}750 & \citet{nacfe2016} \\
+Required payback & 1.5 yr fleets, 0.8 yr owner-operators & \citet{sujan2022} \\
+Kit cost $K$ & \$1{,}050 & \citet{nacfe2016} \\
+\bottomrule
+\end{tabular}
+\caption{Inputs of the matching and adoption model. Section~\ref{sec:sens-adoption} varies them jointly. Computed by \texttt{scripts/s11\_matching.py}.}
+\label{tab:adoption-params}
+\end{table}
+
+When trucks enter matters, because a partner must arrive within minutes. Pairs form up to 17.6 minutes apart on this corridor. We run two arrival profiles, which bracket what the corridor's truck traffic could look like. FHWA distinguishes a flat time-of-day pattern for long-haul through trucks from a single daytime peak for trucks whose trips start and end in the region \citep{fhwa_tod}. The \emph{flat} profile spreads trucks evenly over the day. The \emph{business-day} profile concentrates them in the working day, with six times as many trucks an hour at midday as at night. We take the flat profile as the base case, because much of the corridor's truck traffic is through freight and because the business-day weights are assumed rather than measured on I-24. The business-day profile is the upside case.
+
+\subsection{Who equips}
+\label{sec:adoption-decisions}
+
+A truck's net benefit from equipping is its annual drafting value from matching, plus its smoothing saving, minus the recurring cost of Section~\ref{sec:payback}. The smoothing saving is the private advantage of Section~\ref{sec:penetration}, which falls as adoption grows, times the truck's congested miles. The public benefit never enters any decision. A carrier equips if the cost of equipping, less any rebate, is recovered within its required payback.
+
+Carriers differ in three ways. Ten large fleets each run enough trucks on the corridor to find partners among their own. Each equips all its corridor trucks or none, so it captures its own partner effect. The remaining trucks decide one at a time and differ in the share $s$ of their miles driven in congestion, from 5\% to 25\%. They are split into other fleets and owner-operators, who require a faster payback. Finally, an older truck without collision avoidance and adaptive cruise control needs both before it can platoon, at \$1{,}750 on top of the kit \citep{nacfe2016}. Most owner-operators' trucks are older \citep{ooida2022}; most fleet trucks are not \citep{fleetowner2026}. When an older truck is replaced, the new one has both, so the next purchase costs only the kit.
+
+We find where adoption settles by letting every carrier respond to the others until nothing changes, starting from three points: today, from no adoption; later, once older trucks have been replaced, from no adoption; and the most adoption that sustains itself at replacement costs, starting from full adoption. If the last two differ, there is a tipping point, and a one-time rebate can move adoption from the lower outcome to the upper one. The rebate is paid to every truck that equips while it is offered, at today's costs, and then withdrawn. The \emph{one-time incentive} is the smallest rebate after which adoption, without it, stays at the upper outcome. Its CO$_2$ is counted against the path without policy, so adoption that the replacement of older trucks would bring anyway is not credited to it.
+
+\subsection{Results}
+\label{sec:adoption-results}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Corridor trucks equipped} & One-time & Corridor CO$_2$ & \\
+\cmidrule(lr){2-4}
+Pairing & Today & Later & Self-sustaining & rebate & saved (kt/yr) & \$/t \\
+\midrule
+\multicolumn{7}{l}{\emph{Flat profile (base case)}} \\
+Within fleets                  & 6\%  & 6\%  & 6\%  & --   & 1.4  & -- \\
+Across fleets, follower only   & 25\% & 30\% & 30\% & --   & 8.2  & -- \\
+Across fleets, each for itself & 30\% & 36\% & \textbf{36\%} & \textbf{--} & \textbf{10.4} & -- \\
+Across fleets, cooperative     & 38\% & 45\% & 74\% & \$50 & 21.9 & 3.12 \\
+\midrule
+\multicolumn{7}{l}{\emph{Business-day profile}} \\
+Within fleets                  & 6\%  & 6\%  & 6\%  & --   & 1.4  & -- \\
+Across fleets, follower only   & 28\% & 34\% & 34\% & --   & 9.5  & -- \\
+Across fleets, each for itself & 36\% & 42\% & 71\% & \$77 & 19.8 & 4.62 \\
+Across fleets, cooperative     & 67\% & 79\% & 79\% & none needed & 23.0 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Where adoption settles, base case. Today: from no adoption at today's costs. Later: once older trucks have been replaced, with no policy. Self-sustaining: the most adoption that holds at replacement costs without help. The rebate is the smallest one-time payment per equipping truck after which adoption stays at the self-sustaining level; a dash means there is no tipping point to cross. CO$_2$ is saved on the corridor itself in the long run, against 633~kt a year emitted by its trucks; \$/t is the rebate's cost per tonne of the extra CO$_2$ it brings over the trucks' life. Computed by \texttt{scripts/s11\_matching.py}.}
+\label{tab:adoption}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{s11_matching.png}
+  \caption{Partner matching and adoption on I-24, flat profile (base case). (a)~Share of a corridor trip an equipped truck spends coupled, by the share of corridor trucks it can pair with, under each pairing rule. (b)~Annual net benefit for a carrier with 10\% of its miles in congestion, against the benefit a 1.5-year payback requires. (c)~Equipped share today without policy and in the long run after any rebate. Computed by \texttt{scripts/s11\_matching.py}.}
+  \label{fig:adoption}
+\end{figure}
+
+\paragraph{Pairing across fleets is essential.} Within fleets, only 6\% of corridor trucks ever equip (Table~\ref{tab:adoption}): even the largest fleet runs only 5\% of the corridor's trucks, so two of its own rarely enter within minutes of each other. Across fleets, every equipped truck is a potential partner, and adoption settles five to thirteen times higher.
+
+\paragraph{The interoperability standard does most of the work.} In the base case, letting any two equipped trucks pair, each acting for itself, raises adoption from 6\% to 30\% today and 36\% in the long run, with no money spent. The corridor's saving rises from 1.4 to 10.4~kt of CO$_2$ a year.
+
+\paragraph{In the base case there is no tipping point for self-interested pairing.} Self-interested pairing settles at 36\% and no higher level sustains itself, so a one-time rebate cannot help: whatever adoption it buys unravels once it ends. If carriers shared the benefit, a \$50 rebate would tip adoption to 74\%, but the design does not assume that cooperation.
+
+\paragraph{A tipping point appears when partners are denser.} Under the business-day profile, more trucks drive in the same hours, so partners are closer at every adoption level. Self-interested pairing then reaches 36\% today and 42\% as older trucks are replaced, but 71\% sustains itself once reached: partners are close enough that drafting and smoothing together keep every equipped fleet's payback within its limit. A one-time rebate of \$77 per equipping truck, 7\% of the kit's cost and \$4.62 per tonne of the extra CO$_2$ over the trucks' life, lifts adoption high enough once; after it is withdrawn, adoption carries on to 71\% and stays there. The large fleets are what tip: they equip all or nothing, and in the upper outcome all ten do, along with 82\% of the other fleets' trucks. The follower-only bound settles at 34\% with no tipping point, so letting leaders slow when it pays them is what makes the tipping point. Section~\ref{sec:sens-adoption} shows how often a tipping point appears across all inputs.
+
+\paragraph{Owner-operators do not equip.} In every variant and profile, no owner-operator equips. Their trucks are older, so equipping costs \$2{,}800 rather than \$1{,}050, and they want the money back within ten months. A one-time rebate sized for fleets does not change that, and the design does not depend on them.
+
+\paragraph{The kit is close to the threshold.} For the recommended design in the base case, the kit cost at which half the corridor's trucks equip and stay equipped without help is \$1{,}015, against today's \$1{,}050; for adoption to start unaided, it is \$935. Under the business-day profile the two thresholds are \$1{,}064 and \$990. An 11\% cheaper kit would therefore bring majority adoption in the base case with no rebate at all. Section~\ref{sec:climate} asks how far the kit's learning curve is from that.
+
+\paragraph{Climate effect.} In the base case the recommended design saves 10.4~kt of CO$_2$ a year on the corridor in the long run, 1.6\% of its trucks' emissions: 4.2~kt from drafting, 0.4~kt from the equipped trucks' own smoothing, and 5.8~kt from the traffic behind the absorbers. Under the business-day profile, after the rebate, it saves 19.8~kt (3.1\%). The base case therefore supports the interoperability standard unconditionally, and a one-time rebate only where a tipping point can be shown to exist; Section~\ref{sec:future} returns to how to check. Section~\ref{sec:climate} puts these numbers in context and Section~\ref{sec:sens-adoption} gives their uncertainty.
+
+\paragraph{Limitations.} The corridor is modelled as one direction of uniform traffic, with platoons of two. Trucks entering or leaving midway are covered only by the shorter corridor lengths of Section~\ref{sec:sens-adoption}. Each carrier is assumed to know the adoption level and to respond to it; in practice adoption would move more slowly and with less information, which would make a tipping point harder to see but not change where adoption can settle. The arrival profile is assumed, not measured on I-24.

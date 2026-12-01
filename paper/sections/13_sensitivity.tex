@@ -1,0 +1,52 @@
+% sections/13_sensitivity.tex -- Sensitivity: the absorber's speed source and cut-ins (Block J); adoption model (s11b)
+\section{Sensitivity}
+\label{sec:sensitivity}
+
+Two sets of assumptions carry the results. The first concerns the absorbing truck itself: where it gets the mean speed it steers toward, and how often vehicles cut into its gap. Section~\ref{sec:controller} used an ideal mean-speed feed and assumed cut-in parameters. Here we replace the feed with three sources a truck could actually use and vary both cut-in parameters, rerunning the fuel experiment of Section~\ref{sec:results-fuel} for the same 200 leaders and three seeds, affine fuel model. The second set concerns the adoption model of Section~\ref{sec:adoption}, which we vary jointly in Section~\ref{sec:sens-adoption}.
+
+\subsection{Where the absorber gets its mean speed}
+\label{sec:sens-speed}
+
+The base case reads $\bar v$ from the WaveX speed field: the trailing 180-second mean at the truck's position, as if a detector stood everywhere on the road. We compare three realistic sources.
+\begin{itemize}
+  \item \emph{Detector stations.} The corridor's radar detector stations (RDS) on the WaveX day: 50 westbound stations between mile markers 53.0 and 70.1, Each report is the volume-weighted speed over the station's lanes. The truck uses the trailing 180-second mean of the reports, interpolated between the two stations around it. To place the stations on the WaveX grid, we matched their speeds to the field: the best fit puts the grid's origin at mile marker 62.36, so the segment runs from mile 62.36 to 58.64, with a mean correlation of 0.94 between station and field speeds.
+  \item \emph{Posted limits.} The ideal feed rounded to 10~mph and clipped to 30--70~mph, as the variable speed limit signs show it (Section~\ref{sec:controller-vsl}).
+  \item \emph{The truck's own estimate.} The trailing 180-second mean of the speed of the traffic directly ahead, which the truck measures itself and which needs no outside information.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+ & Two trucks & Lead truck & Ten cars & Change in \\
+Run & (gal/100 truck-mi) & (\%) & (\%) & uptime \\
+\midrule
+Base: ideal feed           & $1.06\pm0.18$ (5.1\%) & 4.2 & 6.0 & $-0.015$ \\
+Detector stations          & $1.32\pm0.18$ (6.4\%) & 5.2 & 6.9 & $-0.015$ \\
+Posted limits              & $0.74\pm0.16$ (3.6\%) & 2.6 & 4.9 & $-0.017$ \\
+Truck's own estimate       & $1.54\pm0.20$ (7.4\%) & 6.0 & 6.8 & $-0.016$ \\
+\midrule
+Cut-ins 0.5 per hour       & $1.08\pm0.18$ (5.2\%) & 4.1 & 6.4 & $-0.015$ \\
+Cut-ins 2 per hour         & $1.06\pm0.18$ (5.1\%) & 4.3 & 5.5 & $-0.013$ \\
+Cut-ins 4 per hour         & $1.05\pm0.17$ (5.0\%) & 4.5 & 4.9 & $-0.011$ \\
+$\ell=25$~m                & $1.03\pm0.15$ (5.0\%) & 4.4 & 4.5 & $-0.009$ \\
+$\ell=100$~m               & $1.08\pm0.19$ (5.2\%) & 4.0 & 6.7 & $-0.017$ \\
+\bottomrule
+\end{tabular}
+\caption{Fuel saved by an absorbing lead truck under each mean-speed source and cut-in setting, against a human-driven lead truck on the same leaders: both platoon trucks (coupled), the lead truck alone, and the ten cars behind, with the change in effective uptime. Base: ideal feed, $\lambda_{\mathrm{ref}}=1$ per hour, $\ell=50$~m. 200 virtual leaders, three seeds, affine fuel model; intervals are 95\% across leaders. Computed by \texttt{scripts/s9\_energy.py}.}
+\label{tab:sens-truck}
+\end{table}
+
+The posted limits cost about a third of the saving (Table~\ref{tab:sens-truck}). Along the 200 crossings they read 5.0~mph faster than the traffic the truck follows, because in slow traffic the 30~mph floor holds them above the true speed. An absorber that aims too fast closes its gap instead of absorbing. The detector stations and the field read within a mile per hour of that traffic on average ($-0.3\pm1.0$ and $+0.6\pm0.8$~mph), yet both save less than the truck's own estimate. The difference lies in how much each target moves. The field and the stations give the trailing mean at the truck's current position, and as the truck drives through the waves that position keeps changing, so the target jumps: the ideal feed changes by 34~mph per minute on average and the stations by 16, against 10 for the truck's own trailing mean, which averages along the truck's path. The steadier the target, the steadier the truck, and the more fuel it saves. The ranking of the three unbiased sources follows this exactly, and the uptime cost is the same for all of them.
+
+Three conclusions follow. First, the base case understates what a deployable absorber saves: with its own estimate, the truck saves its platoon 7.4\% rather than 5.1\%, and the cars behind 6.8\% rather than 6.0\%, at the same uptime cost. We keep the ideal feed as the base case throughout, so the results of Sections~\ref{sec:uptime}--\ref{sec:adoption} are conservative for the design we recommend. Second, the absorber needs no outside information, and variable speed limit signs should not feed it. Third, this qualifies Section~\ref{sec:controller-vsl}. Its bound assumes that the truck knows a constant mean speed. None of the sources supplies that: a trailing three-minute mean, wherever it is taken, still follows much of a ten-minute wave. In this fuel model a steady estimate matters more than an accurate one, which suggests that much of the saving comes from damping the faster fluctuations within each wave rather than the wave itself. Separating the two is left to future work (Section~\ref{sec:future}).
+
+\subsection{Cut-ins}
+\label{sec:sens-cutins}
+
+The private saving barely depends on the cut-in assumptions. Across an eightfold range of the rate at the safe gap and a fourfold range of $\ell$, the platoon saves 5.0--5.2\% (Table~\ref{tab:sens-truck}). The absorber's larger gaps do not make it pay much more for cut-ins than the human-driven truck. The cars behind are more exposed: at four cut-ins per hour, or with $\ell=25$~m, their saving falls from 6.0\% to 4.9\% and 4.5\%. A vehicle that cuts in between the truck and the cars passes some of the traffic's unsteadiness back through. The public benefit of Section~\ref{sec:results-reach} is therefore the part of the results most sensitive to cut-ins. The uptime cost of absorbing stays between $-0.009$ and $-0.017$, within the base case's interval of $-0.015\pm0.004$ or smaller.
+
+\subsection{Adoption model}
+\label{sec:sens-adoption}
+
+\TODO{s11b Latin hypercube and tornado, after the rerun with the section-only fuel count.}
