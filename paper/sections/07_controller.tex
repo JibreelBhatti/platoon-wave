@@ -7,12 +7,12 @@ Section~\ref{sec:stability} showed that a human-driven truck amplifies disturban
 \subsection{Gap kinematics and the limit of absorption}
 \label{sec:controller-limit}
 
-Let $v_L(t)$ be the speed of the vehicle ahead of the lead truck and $v_0(t)$ the truck's own speed. The gap between them obeys
+Let $v_L(t)$ be the speed of the vehicle ahead of the lead truck and $v_T(t)$ the truck's own speed (we write $v_T$ to keep it apart from the IDM's desired speed $v_0$). The gap between them obeys
 \begin{equation}
-  \frac{dg}{dt}=v_L-v_0 .
+  \frac{dg}{dt}=v_L-v_T .
   \label{eq:gap-kin}
 \end{equation}
-We split each speed into a slowly varying mean $\bar v$ and a wave part, $v=\bar v+\tilde v$, and take a single sinusoidal test wave $\tilde v_L=A\sin\omega t$. For a wave with standard deviation $\sigma$, $A=\sqrt2\,\sigma$. Suppose the truck responds linearly, $\tilde v_0=H\tilde v_L$ with $H\in\mathbb{C}$. Writing $\tilde v_L=\mathrm{Im}(Ae^{i\omega t})$ and integrating Eq.~\eqref{eq:gap-kin} with equal mean speeds gives
+We split each speed into a slowly varying mean $\bar v$ and a wave part, $v=\bar v+\tilde v$, and take a single sinusoidal test wave $\tilde v_L=A\sin\omega t$. For a wave with standard deviation $\sigma$, $A=\sqrt2\,\sigma$. Suppose the truck responds linearly, $\tilde v_T=H\tilde v_L$ with $H\in\mathbb{C}$. Writing $\tilde v_L=\mathrm{Im}(Ae^{i\omega t})$ and integrating Eq.~\eqref{eq:gap-kin} with equal mean speeds gives
 \begin{equation}
   g(t)=g_{\mathrm{eq}}+\mathrm{Im}\!\left(\frac{(1-H)A}{i\omega}e^{i\omega t}\right),
 \end{equation}
@@ -23,7 +23,7 @@ Suppose the gap may deviate from its centre by at most $\Delta g$ and define $x=
   \min_{|1-H|\le x}|H| \;=\; \rho^*=\max(0,\,1-x).
   \label{eq:residual-bound}
 \end{equation}
-The triangle inequality gives $1\le|H|+|1-H|\le|H|+x$, so $|H|\ge1-x$, and the real gain $H=\max(0,1-x)$ attains the bound. The optimal response has no phase lag. Full absorption requires $\Delta g\ge A/\omega$, which for the median I-24 wave ($A=5.15$~m/s, $T=9.6$~min) is about 470~m. Table~\ref{tab:residual-bound} shows the bound for realistic allowances. Any gap a truck can plausibly open removes a fraction of a typical wave, not all of it.
+The triangle inequality gives $1\le|H|+|1-H|\le|H|+x$, so $|H|\ge1-x$, and the real gain $H=\max(0,1-x)$ attains the bound. The optimal response has no phase lag. Full absorption requires $\Delta g\ge A/\omega$, which for the median I-24 wave ($A=5.15$~m/s, $T=9.6$~min) is about 470~m. Table~\ref{tab:residual-bound} shows the bound for realistic allowances. Any gap a truck can plausibly open removes a fraction of a typical wave, not all of it. The bound assumes one sinusoid, a fixed gap centre and equal mean speeds, so it is a benchmark for comparing controllers rather than a prediction for irregular real waves.
 
 \begin{table}[H]
 \centering
@@ -44,7 +44,7 @@ Gap allowance $\Delta g$ (m) & $x=\omega\Delta g/A$ & Best residual $\rho^*$ \\
 \subsection{Why the mean speed matters}
 \label{sec:controller-vsl}
 
-The bound requires a real $H$, that is, driving at $v_0=\bar v+\rho(v_L-\bar v)$, which requires knowing $\bar v$. A truck without that information can only smooth, for example with $H=1/(1+i\omega\tau)$, a running average of the leader's speed. For this filter
+The bound requires a real $H$, that is, driving at $v_T=\bar v+\rho(v_L-\bar v)$, which requires knowing $\bar v$. A truck without that information can only smooth, for example with $H=1/(1+i\omega\tau)$, a running average of the leader's speed. For this filter
 \begin{equation}
   |H|^2+|1-H|^2=\frac{1}{1+\omega^2\tau^2}+\frac{\omega^2\tau^2}{1+\omega^2\tau^2}=1 .
 \end{equation}
@@ -60,7 +60,7 @@ The lead truck commands the speed
   v_{\mathrm{cmd}}=\bar v+\rho\,(v_L-\bar v)+k_g\,q+k_i\!\int_0^t q\,dt',\qquad q=g-g_{\mathrm{eq}} .
   \label{eq:control-law}
 \end{equation}
-The first two terms implement the optimal real gain $\rho$. The gap terms keep the truck from drifting away from its centre gap when $\bar v$ is imperfect or the waves are not sinusoidal. Substituting Eq.~\eqref{eq:control-law} into Eq.~\eqref{eq:gap-kin} with an exact $\bar v$ gives $\dot q=(1-\rho)\tilde v_L-k_gq-k_i\int q\,dt'$. Taking Laplace transforms with zero initial perturbation, and using $\tilde v_0=\tilde v_L-\dot q$,
+The first two terms implement the optimal real gain $\rho$. The gap terms keep the truck from drifting away from its centre gap when $\bar v$ is imperfect or the waves are not sinusoidal. Substituting Eq.~\eqref{eq:control-law} into Eq.~\eqref{eq:gap-kin} with an exact $\bar v$ gives $\dot q=(1-\rho)\tilde v_L-k_gq-k_i\int q\,dt'$. Taking Laplace transforms with zero initial perturbation, and using $\tilde v_T=\tilde v_L-\dot q$,
 \begin{equation}
   \frac{Q(s)}{\tilde V_L(s)}=\frac{(1-\rho)\,s}{s^2+k_gs+k_i},
   \qquad
@@ -80,9 +80,9 @@ With $k_g=\omega/5$ and $\rho=0.8$, the residual is $0.809$, only 1.1\% above $\
 \end{equation}
 For $\rho=0.8$, $k_g=\omega/5$ and $\varepsilon=1$~m/s, this is 91~m, as large as the whole swing budget. Raising $k_g$ shrinks the offset but erodes absorption. At $k_g=\omega$ the offset falls to 18~m but the residual rises to 0.906, half the absorption.
 
-\textbf{Integral control.} With $k_i>0$, the same error gives $\dot q=-(1-\rho)\varepsilon-k_gq-k_i\int q\,dt'$. Differentiating removes the constant, leaving $\ddot q+k_g\dot q+k_iq=0$, so $q\to0$. The integral settles at $-(1-\rho)\varepsilon/k_i$: the truck learns the bias in $\bar v$ from its own gap. Integral action removes persistent bias but not sudden changes. Starting from $q(0)=0$, $\dot q(0)=-(1-\rho)\varepsilon$, the gap error is $q(t)=-(1-\rho)(\varepsilon/\omega_d)e^{-\zeta\omega_nt}\sin\omega_dt$ with $\omega_d=\omega_n\sqrt{1-\zeta^2}$, which peaks near $0.46(1-\rho)\varepsilon/\omega_n$ for $\zeta=0.7$. Accurate mean-speed information and integral action therefore complement each other. We use $\omega_n=\omega/5$ and $\zeta=0.7$, which give $k_g=0.0031$~s$^{-1}$, $k_i=4.8\times10^{-6}$~s$^{-2}$ and a residual of 0.810 at $\rho=0.8$, about the same as proportional control. At $\zeta=0.7$ the gap loop is slightly underdamped: after a step it overshoots by $e^{-\pi\zeta/\sqrt{1-\zeta^2}}\approx5\%$, a compromise between settling speed and ringing.
+\textbf{Integral control.} With $k_i>0$, the same error gives $\dot q=-(1-\rho)\varepsilon-k_gq-k_i\int q\,dt'$. Differentiating removes the constant, leaving $\ddot q+k_g\dot q+k_iq=0$, so $q\to0$. The integral settles at $-(1-\rho)\varepsilon/k_i$: the truck learns the bias in $\bar v$ from its own gap. Integral action removes persistent bias but not sudden changes. Starting from $q(0)=0$, $\dot q(0)=-(1-\rho)\varepsilon$, the gap error is $q(t)=-(1-\rho)(\varepsilon/\omega_d)e^{-\zeta\omega_nt}\sin\omega_dt$ with $\omega_d=\omega_n\sqrt{1-\zeta^2}$, which peaks near $0.46(1-\rho)\varepsilon/\omega_n$ for $\zeta=0.7$. Accurate mean-speed information and integral action therefore complement each other. We use $\omega_n=\omega/5$ and $\zeta=0.7$, which give $k_g=0.0031$~s$^{-1}$, $k_i=4.8\times10^{-6}$~s$^{-2}$ and a residual of 0.810 at $\rho=0.8$, about the same as proportional control. At $\zeta=0.7$ the gap loop is slightly underdamped: after a step it overshoots by $e^{-\pi\zeta/\sqrt{1-\zeta^2}}\approx5\%$, a compromise between settling speed and ringing. Integral action has one cost at low frequency. The transfer function from the leader's speed to the truck's is $H(s)=(\rho s^2+k_gs+k_i)/(s^2+k_gs+k_i)$, and with these gains $|H|>1$ for periods longer than 45.5~min, peaking at 1.044 near 72~min: the truck slightly amplifies very slow trends. These are far slower than the 10-minute waves the controller targets.
 
-\textbf{Implementation.} The truck tracks $v_{\mathrm{cmd}}$ with acceleration $(v_{\mathrm{cmd}}-v_0)/\tau_v$, $\tau_v=2$~s, clipped to the truck's limits $[-b,a]$. Two seconds is far faster than a 10-minute wave, so the instantaneous tracking assumed above holds. The mean speed $\bar v$ is the 3-minute trailing mean of the measured speed field at the truck's position, what an ideal roadside detector there would report. The centre gap is $g_{\mathrm{eq}}=s_0+t_{\min}\bar v+B$, where $B$ is the amplitude of the safety margin for the design wave (Section~\ref{sec:controller-safety}).
+\textbf{Implementation.} The truck tracks $v_{\mathrm{cmd}}$ with acceleration $(v_{\mathrm{cmd}}-v_T)/\tau_v$, $\tau_v=2$~s, clipped to the truck's limits $[-b,a]$. Two seconds is far faster than a 10-minute wave, so the instantaneous tracking assumed above holds. The mean speed $\bar v$ is the 3-minute trailing mean of the measured speed field at the truck's position, what an ideal roadside detector there would report. The centre gap is $g_{\mathrm{eq}}=s_0+t_{\min}\bar v+B$, where $B$ is the amplitude of the safety margin for the design wave (Section~\ref{sec:controller-safety}).
 
 \textbf{Switched operation.} Section~\ref{sec:platoon-partial} shows that damping a wave whose mean speed lies below the midpoint of the platoon's dissolve and re-form speeds keeps the platoon uncoupled for longer. We therefore also test a switched absorber. It absorbs only while the local mean speed $\bar v$ is above $v_{\mathrm{switch}}=42.5$~mph, that midpoint, and below it drives exactly as the human-driven truck of Section~\ref{sec:idm}. A 2~mph hysteresis band keeps it from switching back and forth: it turns on above 43.5~mph and off below 41.5~mph. While it drives as an ordinary truck, the integral in Eq.~\eqref{eq:control-law} is frozen. By construction the switched absorber costs the platoon nothing in deep congestion, at the price of leaving the waves there unsmoothed.
 
@@ -91,7 +91,7 @@ For $\rho=0.8$, $k_g=\omega/5$ and $\varepsilon=1$~m/s, this is 91~m, as large a
 
 \textbf{Safety fallback.} The truck applies the smaller of the controller's acceleration and the acceleration the truck IDM would choose with time headway $t_{\min}=1.1$~s, the lower end of the adaptive-cruise time gaps (1.1 to 1.9~s) in the FHWA Truck Platooning Early Deployment Assessment \citep{fhwa_datp}. Near a safe following distance the IDM term takes over, and elsewhere the controller acts. The integral in Eq.~\eqref{eq:control-law} is frozen whenever the fallback acts or the acceleration saturates, so that it cannot accumulate error the truck is unable to correct (integrator wind-up). When a cut-in changes the vehicle ahead, the integral is kept, because it encodes the bias in the mean-speed estimate, which a new leader does not change.
 
-\textbf{Safety margin.} The safe gap depends on speed, so we measure safety by the margin $m=g-s_0-t_{\min}v_0$. For the test wave, $\tilde m=\tilde v_L\,[(1-H)/(i\omega)-t_{\min}H]$, so its amplitude is
+\textbf{Safety margin.} The safe gap depends on speed, so we measure safety by the margin $m=g-s_0-t_{\min}v_T$. For the test wave, $\tilde m=\tilde v_L\,[(1-H)/(i\omega)-t_{\min}H]$, so its amplitude is
 \begin{equation}
   B=A\left|\frac{1-H(i\omega)}{i\omega}-t_{\min}H(i\omega)\right| .
 \end{equation}
@@ -102,7 +102,7 @@ With $k_g=k_i=0$, $H$ is real and the two terms are in quadrature, giving $B=\sq
   \lambda=\lambda_{\mathrm{ref}}\,e^{m/\ell},
   \label{eq:cutin-rate}
 \end{equation}
-where $\lambda_{\mathrm{ref}}$ is the rate at the safe gap and $\ell$ sets how fast the risk grows. The exponential form matches the logit models of gap acceptance well below their midpoint. Measuring the gap by its margin, not in metres or seconds alone, keeps the risk sensible both at standstill and at speed, and keeps the margin linear in $g$ and $v_0$. For a sinusoidal margin $m(t)=m_{\mathrm{eq}}+B\sin\theta$, $\theta=\omega t$, the average rate over a period is
+where $\lambda_{\mathrm{ref}}$ is the rate at the safe gap and $\ell$ sets how fast the risk grows. The exponential form matches the logit models of gap acceptance well below their midpoint. Measuring the gap by its margin, not in metres or seconds alone, keeps the risk sensible both at standstill and at speed, and keeps the margin linear in $g$ and $v_T$. For a sinusoidal margin $m(t)=m_{\mathrm{eq}}+B\sin\theta$, $\theta=\omega t$, the average rate over a period is
 \begin{equation}
   \langle\lambda\rangle=\frac{\lambda(m_{\mathrm{eq}})}{2\pi}\int_0^{2\pi}e^{(B/\ell)\sin\theta}\,d\theta=\lambda(m_{\mathrm{eq}})\,I_0(B/\ell),
 \end{equation}
@@ -118,7 +118,7 @@ No quantitative cut-in rate is available for I-24. Field trials agree that cut-i
 \subsection{Results on I-24 traffic}
 \label{sec:controller-results}
 
-We drive one truck behind each of the 200 virtual leaders of Section~\ref{sec:virtual-leaders}, first as a human-driven IDM truck and then with the absorbing controller at $\rho\in\{1.0,0.9,0.8,0.7\}$. The design wave is the median of Table~\ref{tab:wave-stats}, and each $\rho$ receives the safety budget $B$ above. With cut-ins on, each leader is run with 20 random seeds. We average the seeds within each leader, since their spread is simulation noise, while the spread across leaders reflects real variation in traffic. The truck cannot exceed its desired speed of 65~mph, while lane-1 traffic often runs at 80~mph or more, so we compute the metrics only where the traffic ahead is below 50~mph. The main metric is the speed variability ratio, the standard deviation of the truck's speed divided by that of the traffic ahead. Above 1 the truck amplifies waves, and below 1 it absorbs them.
+We drive one truck behind each of the 200 virtual leaders of Section~\ref{sec:virtual-leaders}, first as a human-driven IDM truck and then with the absorbing controller at $\rho\in\{1.0,0.9,0.8,0.7\}$. The design wave is the median of Table~\ref{tab:wave-stats}, and each $\rho$ receives the safety budget $B$ above. With cut-ins on, each leader is run with 20 random seeds. We average the seeds within each leader, since their spread is simulation noise, while the spread across leaders reflects variation in traffic within one morning. The truck cannot exceed its desired speed of 65~mph, while lane-1 traffic often runs at 80~mph or more, so we compute the metrics only where the traffic ahead is below 50~mph. The main metric is the speed variability ratio, the standard deviation of the truck's speed divided by that of the traffic ahead. Above 1 the truck amplifies waves, and below 1 it absorbs them.
 
 \begin{table}[H]
 \centering
@@ -141,7 +141,7 @@ Absorber, $\rho=0.7$ & 0.72 & 0.87 & 0.98 & 14.2 & 0.42 \\
 
 Table~\ref{tab:absorber-results} supports four conclusions:
 \begin{itemize}
-    \item First, the human-driven truck amplifies waves by about 10\% in congestion. This confirms the prediction of Section~\ref{sec:stability} on real traffic, and it means much of the absorber's value comes simply from not amplifying.
+    \item First, the human-driven truck amplifies waves by about 10\% in congestion. This confirms the prediction of Section~\ref{sec:stability} in simulation driven by measured traffic, and it means much of the absorber's value comes simply from not amplifying.
 
     \item Second, without cut-ins the absorber reduces speed variability by 6, 10 and 13\% relative to $\rho=1$, about half of the linear prediction of 10, 19 and 28\%. Real crossings are not small oscillations around a mean but transitions between free flow and near standstill, far larger than the design wave, and the safety fallback is in control 20 to 25\% of the time.
 
@@ -157,7 +157,7 @@ Table~\ref{tab:absorber-results} supports four conclusions:
   \label{fig:tradeoff}
 \end{figure}
 
-No vehicles collided. Across the 4{,}000 cut-in runs of each configuration, the smallest gap was 1.8~m for the absorber and 2.0~m for the human-driven truck. Closest approaches of the same size in both suggest they come from the cut-in model, a cutter entering a short gap, not from the controller.
+No vehicles collided. Across the 4{,}000 cut-in runs of each configuration, the smallest gap was 1.8~m for the absorber and 2.0~m for the human-driven truck. Closest approaches of the same size in both suggest they come from the cut-in model, not from the controller: a cutter enters mid-gap at the truck's speed, a simplification of real lane changes. No collision in simulation is not a safety case. Radio delay, sensor error and actuator lag are not modelled, and a pilot would need a safety review (Section~\ref{sec:future-pilot}).
 
 \subsection{Limitations}
 \label{sec:controller-limits}

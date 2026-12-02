@@ -1,5 +1,5 @@
-% sections/04_ring_validation.tex -- Simulator and ring-road validation (E1)
-\section{Simulator and ring-road validation}
+% sections/04_ring_validation.tex -- Simulator verification on a ring road (E1)
+\section{Simulator verification on a ring road}
 \label{sec:ring}
 
 Before using the simulator to test controllers, we check that it reproduces what Section~\ref{sec:stability} predicts. The ring road is the cleanest test. It has no boundaries, it has an exact uniform equilibrium, and it has been run with real drivers \citep{sugiyama2008,stern2018}.
@@ -16,7 +16,7 @@ with $L$ added to the leader's position when the follower is the last vehicle. P
   x_j \leftarrow x_j + \tfrac12\left(v_j^{\mathrm{old}}+v_j^{\mathrm{new}}\right)\Delta t ,
   \label{eq:scheme}
 \end{equation}
-an explicit update for speed and a trapezoidal update for position. Speeds are clamped at zero so that no vehicle reverses. We use $\Delta t=0.1$~s throughout. A controller can replace a vehicle's IDM acceleration, and a scripted perturbation forces a chosen vehicle to brake at a set rate for a set time. The same code also runs an open road, where the first vehicle follows a prescribed trajectory; later sections use that mode to drive platoons with I-24 wave data.
+an explicit update for speed and a trapezoidal update for position. Speeds are clamped at zero so that no vehicle reverses. We use $\Delta t=0.1$~s on the ring. The corridor experiments of Sections~\ref{sec:uptime} and~\ref{sec:penetration} use 0.2~s; halving it changes their results by less than their confidence intervals (Section~\ref{sec:sens-days}). A controller can replace a vehicle's IDM acceleration, and a scripted perturbation forces a chosen vehicle to brake at a set rate for a set time. The same code also runs an open road, where the first vehicle follows a prescribed trajectory; later sections use that mode to drive platoons with I-24 wave data.
 
 \subsection{Experiment A: a phantom jam}
 
@@ -58,13 +58,13 @@ Linear theory puts the ring's critical density at about 47 vehicles per km, wher
 
 \paragraph{The one disagreement is a time-step artifact.} At 12 cars (46.15 vehicles per km), theory predicts $\sigma=-0.00091$~s$^{-1}$, barely stable, but the simulation forms a wave with a speed spread of 0.449~m/s. Repeating the run with $\Delta t=0.01$~s gives a measured rate of $-0.0008$~s$^{-1}$ against the predicted $-0.0009$~s$^{-1}$, so the disagreement disappears as the time step shrinks. A heuristic explains the direction of the error. An explicit update multiplies an oscillating mode $e^{\lambda t}$, with $\lambda=\sigma+i\omega$, by $1+\lambda\Delta t$ each step instead of $e^{\lambda\Delta t}$. Since $|1+\lambda\Delta t|^2=(1+\sigma\Delta t)^2+\omega^2\Delta t^2$, the effective growth rate is approximately
 \begin{equation}
-  \sigma_{\mathrm{eff}} \;\approx\; \sigma + \tfrac12\left(\sigma^2+\omega^2\right)\Delta t ,
+  \sigma_{\mathrm{eff}} \;\approx\; \sigma + \tfrac12\left(\omega^2-\sigma^2\right)\Delta t ,
   \label{eq:dt-bias}
 \end{equation}
-which is always larger than $\sigma$. Near the stability boundary, where $|\sigma|$ is tiny, this bias can flip the sign. (The trapezoidal position update makes Eq.~\eqref{eq:dt-bias} approximate.) At 12 cars the least stable mode oscillates at $\omega=0.231$~rad/s, so $\tfrac12\omega^2\Delta t=0.0027$~s$^{-1}$, about three times $|\sigma|=0.00091$~s$^{-1}$: large enough to flip the sign at $\Delta t=0.1$~s, and ten times smaller at $\Delta t=0.01$~s, where the sign is correct. The practical rule for later sections is that results near a stability boundary should be checked at a smaller time step.
+which is larger than $\sigma$ whenever $\omega^2>\sigma^2$, as for the least stable modes here. Near the stability boundary, where $|\sigma|$ is tiny, this bias can flip the sign. (The trapezoidal position update makes Eq.~\eqref{eq:dt-bias} approximate.) At 12 cars the least stable mode oscillates at $\omega=0.231$~rad/s, so $\tfrac12\omega^2\Delta t=0.0027$~s$^{-1}$, about three times $|\sigma|=0.00091$~s$^{-1}$: large enough to flip the sign at $\Delta t=0.1$~s, and ten times smaller at $\Delta t=0.01$~s, where the sign is correct. The practical rule for later sections is that results near a stability boundary should be checked at a smaller time step.
 
 \paragraph{Wave size falls at high density.} In the bottom panel, the speed spread shrinks at the highest densities even though theory says those rings are the most unstable. Linear theory predicts only whether a wave grows, not how large it becomes. A saturated stop-and-go wave swings between stopped vehicles and the fastest speed vehicles can reach in the gaps between jams. At high density those gaps are short, so the upper end of the swing, and with it the spread, falls. The numbers bear this out. Above 60 vehicles per km the spread falls twentyfold, from 2.6 to 0.12~m/s, yet divided by the highest speed any car reaches it stays between 0.28 and 0.35 at every density: the wave keeps its shape and shrinks with the speed the gaps allow. Divided by the equilibrium speed instead, it mostly rises with density, from 0.45 to 1.28, so the equilibrium speed is not what sets the wave's size.
 
 \subsection{Summary}
 
-The simulator reproduces the linear theory where it should: the growth rate on the reference ring is within 4\% of the prediction, and the wave/no-wave verdict matches at 28 of 29 densities, with the single exception traced to the time step. We therefore use it, with $\Delta t=0.1$~s, for the controller and platoon experiments that follow.
+The simulator reproduces the linear theory where it should: the growth rate on the reference ring is within 4\% of the prediction, and the wave/no-wave verdict matches at 28 of 29 densities, with the single exception traced to the time step. We therefore use it for the controller and platoon experiments that follow.

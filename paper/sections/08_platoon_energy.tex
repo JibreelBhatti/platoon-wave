@@ -9,10 +9,10 @@ The lead truck of Section~\ref{sec:controller} is the front of a two-truck plato
 
 The follower keeps a constant time gap $h$ to the lead truck,
 \begin{equation}
-  \dot v_F=k_s\,(g_F-s_0-h\,v_F)+k_v\,(v_0-v_F)+k_a\,\dot v_0 ,
+  \dot v_F=k_s\,(g_F-s_0-h\,v_F)+k_v\,(v_T-v_F)+k_a\,\dot v_T ,
   \label{eq:follower}
 \end{equation}
-with gap gain $k_s$, speed gain $k_v$ and a feedforward gain $k_a$ on the lead truck's acceleration, which a connected platoon receives by radio. With $k_a=0$ this is adaptive cruise control (ACC), and with $k_a>0$ cooperative adaptive cruise control (CACC). Linearizing about steady following and using $\dot{\tilde g}_F=\tilde v_0-\tilde v_F$, the transfer function from lead speed to follower speed is
+with gap gain $k_s$, speed gain $k_v$ and a feedforward gain $k_a$ on the lead truck's acceleration, which a connected platoon receives by radio. With $k_a=0$ this is adaptive cruise control (ACC), and with $k_a>0$ cooperative adaptive cruise control (CACC). Linearizing about steady following and using $\dot{\tilde g}_F=\tilde v_T-\tilde v_F$, the transfer function from lead speed to follower speed is
 \begin{equation}
   G(s)=\frac{k_as^2+k_vs+k_s}{s^2+(k_v+k_sh)s+k_s}.
 \end{equation}
@@ -26,10 +26,10 @@ Without feedforward the bracket is $\omega^2+k_s(2k_vh+k_sh^2-2)$, so the follow
 \subsection{Coupling, uptime and the speed factor}
 \label{sec:platoon-coupling}
 
-Deployed systems dissolve the platoon at low speed: Peloton platoons dissolve automatically below 40~mph \citep{peloton2019}, and an earlier description gives 35~mph \citep{peloton_tops}. We model coupling as a state machine driven by the lead truck's speed $v_0$:
+Deployed systems dissolve the platoon at low speed: Peloton platoons dissolve automatically below 40~mph \citep{peloton2019}, and an earlier description gives 35~mph \citep{peloton_tops}. We model coupling as a state machine driven by the lead truck's speed $v_T$:
 \begin{itemize}
-  \item the platoon \emph{dissolves} when $v_0<v_{\mathrm{off}}=40$~mph, or when a vehicle cuts in between the trucks;
-  \item it \emph{re-forms} once $v_0$ has stayed above $v_{\mathrm{on}}=45$~mph for $T_{\mathrm{form}}=30$~s with no vehicle between the trucks;
+  \item the platoon \emph{dissolves} when $v_T<v_{\mathrm{off}}=40$~mph, or when a vehicle cuts in between the trucks;
+  \item it \emph{re-forms} once $v_T$ has stayed above $v_{\mathrm{on}}=45$~mph for $T_{\mathrm{form}}=30$~s with no vehicle between the trucks;
   \item while engaged, the pair counts as coupled for drag ($\chi=1$) when the gap is at most $h_{\mathrm{aero}}v_F$, with $h_{\mathrm{aero}}=0.84$~s, Peloton's 80~ft maximum target gap at 65~mph \citep{fdot_datp}.
 \end{itemize}
 The hysteresis between $v_{\mathrm{off}}$ and $v_{\mathrm{on}}$ keeps the platoon from flickering at the threshold. Its width and $T_{\mathrm{form}}$ are assumptions. Uptime $u$, the speed factor $\kappa$ and effective uptime $u_{\mathrm{eff}}=u\kappa$ are measured exactly as in Section~\ref{sec:payback-uptime}. Weighting by distance and by $(v/v_{\mathrm{ref}})^2$ means that coupled miles at low speed add to $u$ but contribute little to $u_{\mathrm{eff}}$, since drag scales with $v^2$.
@@ -82,7 +82,7 @@ so that $u=1-D_{\mathrm{unc}}/(\bar vT)$. With $F_3(\theta)$ the antiderivative 
 \end{equation}
 the coupled integral of $v^3$ is $J_C=[2\pi(\bar v^3+\tfrac32\bar vA_0^2)-F_3(\theta_r)+F_3(\theta_d)]/\omega$, and effective uptime is $u_{\mathrm{eff}}=J_C/(v_{\mathrm{ref}}^2\bar vT)$. If the trough clears $v_{\mathrm{off}}$ the platoon never dissolves, and if the peak never reaches $v_{\mathrm{on}}$, or stays above it for less than $T_{\mathrm{form}}$, it never re-forms.
 
-These formulas show that partial damping does not help uniformly (Table~\ref{tab:partial}). Differentiating $T_{\mathrm{unc}}$ with respect to $A_0$, a smaller wave shortens the uncoupled spell when $\bar v$ lies above the midpoint $(v_{\mathrm{off}}+v_{\mathrm{on}})/2=42.5$~mph and lengthens it below. At the midpoint itself $\alpha_{\mathrm{on}}=-\alpha_{\mathrm{off}}$ and the uncoupled time does not depend on the wave at all. Below the midpoint, damping lowers the peaks the platoon needs in order to re-form. Even where damping raises $u$, it can lower $u_{\mathrm{eff}}$, because it also lowers the peak speeds at which the most valuable coupled miles are traveled. The one unambiguous gain is the jump to never dissolving when the trough clears $v_{\mathrm{off}}$.
+These formulas show that partial damping does not help uniformly (Table~\ref{tab:partial}). Differentiating $T_{\mathrm{unc}}$ with respect to $A_0$, a smaller wave shortens the uncoupled spell when $\bar v$ lies above the midpoint $(v_{\mathrm{off}}+v_{\mathrm{on}})/2=42.5$~mph and lengthens it below. At the midpoint itself $\alpha_{\mathrm{on}}=-\alpha_{\mathrm{off}}$ and the uncoupled time does not depend on the wave at all, as long as the wave still crosses both thresholds. Below the midpoint, damping lowers the peaks the platoon needs in order to re-form. Even where damping raises $u$, it can lower $u_{\mathrm{eff}}$, because it also lowers the peak speeds at which the most valuable coupled miles are traveled. The one unambiguous gain is the jump to never dissolving when the trough clears $v_{\mathrm{off}}$.
 
 \begin{table}[H]
 \centering
@@ -118,7 +118,7 @@ For a vehicle of mass $m$ on a level road, the power at the wheels is
   P(t)=v\left[ma+mgC_{rr}+\tfrac12\rho_{\mathrm{air}}C_DA_f\,(1-\beta\chi)\,v^2\right],
   \label{eq:road-load}
 \end{equation}
-where $\beta$ is the fractional drag reduction while coupled. A conventional engine supplies only positive wheel power, and braking dissipates energy that is not recovered. With a constant tank-to-wheel efficiency $\eta$, the fuel energy is $E_{\mathrm{fuel}}=\eta^{-1}\int\max(P,0)\,dt$, converted to gallons with the fuel's lower heating value and to CO$_2$ with the EPA factors of 10.21~kg per gallon of diesel and 8.78~kg per gallon of gasoline \citep{epa_hub2025}. Table~\ref{tab:energy-params} gives the parameters. They reproduce 7.0~mpg for a loaded truck and 36.6~mpg for a midsize car at a steady 65~mph.
+where $\beta$ is the fractional drag reduction while coupled. A conventional engine supplies only positive wheel power, and braking dissipates energy that is not recovered. With a constant tank-to-wheel efficiency $\eta$, the fuel energy is $E_{\mathrm{fuel}}=\eta^{-1}\int\max(P,0)\,dt$, converted to gallons with the fuel's lower heating value and to CO$_2$ with the EPA factors of 10.21~kg per gallon of diesel and 8.78~kg per gallon of gasoline \citep{epa_hub2025}. Table~\ref{tab:energy-params} gives the parameters. They reproduce 7.0~mpg for a loaded truck and 36.6~mpg for a midsize car at a steady 65~mph. The road is level, with no grade, and every truck carries the same payload.
 
 \begin{table}[H]
 \centering
@@ -147,7 +147,7 @@ a team-average drag reduction of 8.3\%. With this choice the avoided drag work o
 \begin{equation}
   S_{\mathrm{drag}}=\frac{\tfrac32A^2(1-r^2)}{\bar v^2+\tfrac32A^2}
 \end{equation}
-of the aerodynamic power, about 3\% at $\bar v=20$~m/s, $A=5.15$~m/s and $r=0.8$. The larger effect of smoothing is usually less braking: kinetic energy that a conventional truck dissipates in the brakes must be resupplied as positive wheel work.
+of the aerodynamic power, about 3\% at $\bar v=20$~m/s, $A=5.15$~m/s and $r=0.8$. The larger effect of smoothing is usually less braking: kinetic energy that a conventional truck dissipates in the brakes must be resupplied as positive wheel work. This is the thermodynamic core of the proposal. Friction braking turns kinetic energy into heat in the brakes and the air, an irreversible step that raises the entropy of the surroundings, so the energy cannot be recovered and must be bought back from fuel. Because the engine turns fuel into wheel work at only $\eta=0.40$ for diesel and 0.25 for gasoline, each joule braked away costs 2.5 to 4~J of fuel. An electric drivetrain makes part of this step reversible by regenerating, which Section~\ref{sec:future-directions} takes up.
 
 \textbf{Decomposition.} To separate the two effects, we evaluate the same traffic in four scenarios at fixed trajectories: a human-driven lead truck without and with coupling ($A$, $B$) and an absorbing lead truck without and with coupling ($C$, $D$). For any cost $Y$, such as fuel or CO$_2$,
 \begin{equation}
@@ -161,6 +161,6 @@ the coupling, smoothing and interaction savings. The interaction can be negative
   E_{\mathrm{fuel}}=b\,t+\eta_{\mathrm{inc}}^{-1}\int\max(P,0)\,dt ,
   \label{eq:affine-fuel}
 \end{equation}
-with $b=0.8$~gallons per hour for a heavy-duty truck and 0.2 for a midsize car \citep{doe_idle}. The incremental efficiency $\eta_{\mathrm{inc}}$ is recalibrated so that fuel use at a steady $v_{\mathrm{ref}}$ is unchanged (0.438 for the truck and 0.282 for the car, against 0.40 and 0.25), so the two models differ only at low speed and in stop-and-go traffic. Smoothing does not reduce the idle term $b\,t$, so percentage savings are smaller under the affine model. We report both and take the affine model as the conservative headline.
+with $b=0.8$~gallons per hour for a heavy-duty truck and 0.2 for a midsize car \citep{doe_idle}. The incremental efficiency $\eta_{\mathrm{inc}}$ is recalibrated so that fuel use at a steady $v_{\mathrm{ref}}$ is unchanged (0.438 for the truck and 0.282 for the car, against 0.40 and 0.25), so the two models differ only at low speed and in stop-and-go traffic. Smoothing does not reduce the idle term $b\,t$, so percentage savings are smaller under the affine model. We report both and use the affine model, the lower of our two fuel estimates, as the headline. Effects that both omit, such as grade, payload and real engine maps, could move the savings either way.
 
-\textbf{Validation.} The simulation reproduces the closed forms of this section. The simulated time uptime, distance uptime and effective uptime match Section~\ref{sec:platoon-partial} to within 0.005 over seven wave periods, the coupled fraction under constant cut-in rates matches Eq.~\eqref{eq:renewal} to within 0.03, and a lead truck braking at 6~m/s$^2$ to a stop causes no collision (Appendix~\ref{app:tests}).
+\textbf{Verification.} The simulation reproduces the closed forms of this section. The simulated time uptime, distance uptime and effective uptime match Section~\ref{sec:platoon-partial} to within 0.005 over seven wave periods, the coupled fraction under constant cut-in rates matches Eq.~\eqref{eq:renewal} to within 0.03, and a lead truck braking at 6~m/s$^2$ to a stop causes no collision (Appendix~\ref{app:tests}).
