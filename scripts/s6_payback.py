@@ -21,10 +21,18 @@ results/tables/s6_payback_thresholds.csv     u*_pay for each P_req, savings rate
 results/tables/s6_payback_summary.csv        every threshold, one row per case, at base K
 results/tables/s6_payback_macros.tex         LaTeX macros for the paper's base-case numbers
 
+The driver incentive is paid per physical coupled mile, so the reference saving is
+Phi(kappa) = delta_ref*f_ref*M - c*M/kappa (economics.reference_savings_net). kappa is the
+speed factor of the coupled miles: by default the simulated value behind a human-driven
+lead truck in congestion, u_eff / u from results/tables/s8_uptime_summary.csv (about 0.87),
+the lowest the simulations give and so the conservative choice.
+
 Usage
 -----
-python scripts/s6_payback.py            # driver incentive netted out of delta_ref (base)
-python scripts/s6_payback.py --gross    # ignore the per-coupled-mile driver incentive
+python scripts/s6_payback.py                  # incentive charged per coupled mile, kappa from s8 (base)
+python scripts/s6_payback.py --smoothing      # with the absorber's smoothing saving
+python scripts/s6_payback.py --kappa 1.0      # every coupled mile at v_ref (the earlier netting)
+python scripts/s6_payback.py --gross          # ignore the per-coupled-mile driver incentive
 """
 
 from __future__ import annotations
@@ -59,11 +67,21 @@ INK, INK_2 = "#191919", "#666666"
 # 1. Inputs for one case
 # ---------------------------------------------------------------------------
 SMOOTHING = False   # set from the command line; when True, R is the net recurring cost R - S_sm
+KAPPA = 1.0         # speed factor of the coupled miles; set in main (default: from s8)
+
+
+def speed_factor_from_s8() -> float:
+    """kappa = u_eff / u behind a human-driven lead truck, from s8_uptime.py's summary  [SIM s8]."""
+    path = config.TABLES / "s8_uptime_summary.csv"
+    if not path.exists():
+        raise SystemExit(f"{path} not found: run scripts/s8_uptime.py, or pass --kappa")
+    row = pd.read_csv(path).iloc[0]
+    return float(row["u_eff_idm"] / row["u_idm"])
 
 
 def case_inputs(econ: config.Economics, net: bool) -> tuple[float, float, float]:
     """Phi, R and P_crit for one parameter set (the K-independent parts)."""
-    t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING)
+    t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING, kappa=KAPPA)
     return t.phi, t.r, t.p_crit
 
 
@@ -165,8 +183,8 @@ def compare_figure(base, k, u, net) -> None:
     The right panel repeats the left panel's two threshold lines dashed, so the
     downward shift caused by smoothing is visible without comparing across panels.
     """
-    t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False)
-    t1 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=True)
+    t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False, kappa=KAPPA)
+    t1 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=True, kappa=KAPPA)
     p_req = base.payback_required_yr
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
     draw_map(axes[0], k, u, t0.phi, t0.r, t0.p_crit, p_req, title="Coupling savings only",
@@ -205,8 +223,8 @@ def threshold_table(cases: dict[str, config.Economics], k_values, net) -> pd.Dat
 def summary_table(cases, net) -> pd.DataFrame:
     rows = []
     for name, econ in cases.items():
-        t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING)
-        rows.append({"case": name, "equipment_cost": econ.equipment_cost, **t.__dict__})
+        t = ec.thresholds_from_config(econ, net_of_coupled_mile_cost=net, include_smoothing=SMOOTHING, kappa=KAPPA)
+        rows.append({"case": name, "equipment_cost": econ.equipment_cost, "kappa": KAPPA, **t.__dict__})
     return pd.DataFrame(rows)
 
 
@@ -215,6 +233,7 @@ def write_macros(summary: pd.DataFrame, path) -> None:
     tag = "S" if SMOOTHING else ""          # \PayUpayS etc. for the smoothing version
     lines = [
         "% Written by scripts/s6_payback.py. Do not edit by hand.",
+        rf"\newcommand{{\PayKappa{tag}}}{{{b.kappa:.3f}}}",
         rf"\newcommand{{\PayPhi{tag}}}{{{b.phi:,.0f}}}",
         rf"\newcommand{{\PayR{tag}}}{{{b.r:,.0f}}}",
         rf"\newcommand{{\PayKann{tag}}}{{{b.k_ann:,.0f}}}",
@@ -235,10 +254,14 @@ def main() -> None:
                     help="do not net the per-coupled-mile driver incentive out of delta_ref")
     ap.add_argument("--smoothing", action="store_true",
                     help="include the absorber's fuel saving on congested miles (Block F); outputs end in _smoothing")
+    ap.add_argument("--kappa", type=float, default=None,
+                    help="speed factor of the coupled miles (default: u_eff/u behind a human-driven lead, from s8)")
     args = ap.parse_args()
     net = not args.gross
-    global SMOOTHING
+    global SMOOTHING, KAPPA
     SMOOTHING = args.smoothing
+    KAPPA = args.kappa if args.kappa is not None else speed_factor_from_s8()
+    print(f"speed factor kappa = {KAPPA:.3f}")
     sfx = "_smoothing" if SMOOTHING else ""
     config.FIGURES.mkdir(parents=True, exist_ok=True)
     config.TABLES.mkdir(parents=True, exist_ok=True)
@@ -248,14 +271,15 @@ def main() -> None:
     k_lo, k_hi = config.ECON_RANGES["equipment_cost"]
     k = np.linspace(k_lo, k_hi, 351)       # fine grid so contours are smooth
     u = np.linspace(0.0, 1.0, 401)
-    incentive = "net of driver incentive" if net else "gross of driver incentive"
+    incentive = (f"driver incentive per coupled mile, κ = {KAPPA:.2f}" if net
+                 else "gross of driver incentive")
 
     # Figure A: the base case.
     phi, r, p_crit = case_inputs(base, net)
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     cf = draw_map(ax, k, u, phi, r, p_crit, base.payback_required_yr)
     if SMOOTHING:                                    # dashed: the same two lines without smoothing
-        t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False)
+        t0 = ec.thresholds_from_config(base, net_of_coupled_mile_cost=net, include_smoothing=False, kappa=KAPPA)
         ghost_lines(ax, k, u, t0.phi, t0.r, base.payback_required_yr, t0.p_crit)
     key_lines(ax, base.payback_required_yr, p_crit, show_never=r > 0, ghost=SMOOTHING)
     colorbar(fig, cf, ax, p_crit)
