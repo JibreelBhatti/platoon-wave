@@ -46,16 +46,16 @@ If the ordering is reversed, the interval $u_{\mathrm{eff,pay}}^*\leq u_{\mathrm
 
 \subsection{Minimum viable constant speed}
 
-Suppose all coupled mileage is traveled at one speed $v_{\mathrm{c}}$, so that $\kappa=(v_{\mathrm{c}}/v_{\mathrm{ref}})^2$. The payback requirement $u\kappa\geq u_{\mathrm{eff,pay}}^*$ becomes
+Suppose all coupled mileage is traveled at one speed $v_{\mathrm{c}}$, so that $\kappa=(v_{\mathrm{c}}/v_{\mathrm{ref}})^2$. With the driver incentive paid per coupled mile (Eq.~\eqref{eq:phi-kappa}), the payback requirement is $u\,(\delta_{\mathrm{ref}}f_{\mathrm{ref}}M\kappa-cM)\geq R+K/P_{\mathrm{req}}$, which becomes
 \begin{equation}
-  v_{\mathrm{c}}\geq v_{\mathrm{ref}}\sqrt{\frac{u_{\mathrm{eff,pay}}^*}{u}} \label{eq:speed-uptime-condition}
+  v_{\mathrm{c}}\geq v_{\mathrm{ref}}\sqrt{\frac{R+K/P_{\mathrm{req}}}{u\,\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}+\frac{c}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}}} \label{eq:speed-uptime-condition}
 \end{equation}
 Setting $u=1$ gives the lowest constant speed at which payback is achievable at all,
 \begin{equation}
-  v_{\min,\mathrm{pay}}=v_{\mathrm{ref}}\sqrt{\frac{R+K/P_{\mathrm{req}}}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-payback-speed}
+  v_{\min,\mathrm{pay}}=v_{\mathrm{ref}}\sqrt{\frac{R+K/P_{\mathrm{req}}+cM}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-payback-speed}
 \end{equation}
 Replacing $K/P_{\mathrm{req}}$ by $K\,\mathrm{CRF}(i,n)$ gives the corresponding minimum for lifetime economic viability,
 \begin{equation}
-  v_{\min,\mathrm{econ}}=v_{\mathrm{ref}}\sqrt{\frac{R+K\,\mathrm{CRF}(i,n)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-economic-speed}
+  v_{\min,\mathrm{econ}}=v_{\mathrm{ref}}\sqrt{\frac{R+K\,\mathrm{CRF}(i,n)+cM}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}} \label{eq:min-economic-speed}
 \end{equation}
 These are conditional financial thresholds, not universal minimum platooning speeds or recommended driving speeds. They assume fixed annual mileage, constant coupled speed and otherwise unchanged parameters. Their significance is that continuous coupling is not necessarily sufficient: if the trucks travel too slowly, their aerodynamic savings can fall short of the investment even at 100\% physical uptime.

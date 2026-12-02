@@ -13,7 +13,7 @@ Table~\ref{tab:economic-params} defines the parameters of the economic model. Al
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{lllll}
+\begin{tabular}{l L{4.8cm} l l L{4.5cm}}
 \toprule
 Symbol & Meaning & Unit & Base value & Source \\
 \midrule
@@ -29,7 +29,7 @@ $i$ & Annual discount rate & -- & 0.07 & assumed \\
 $n$ & Economic lifetime of the equipment & years & 5 & assumed \\
 \bottomrule
 \end{tabular}
-\caption{Parameters of the economic model. The uptimes $u$ and $u_{\mathrm{eff}}$ and the speed factor $\kappa$ are defined in Section~\ref{sec:payback-uptime}. $\delta_{\mathrm{ref}}$ averages NACFE's 7.5\% (follower) and 3\% (lead). $f_{\mathrm{ref}}$ is ATRI's 2025 average. $K$ is the platooning-specific cost; a truck without collision avoidance and adaptive cruise control would also need those (\$1{,}750; Section~\ref{sec:adoption}). $R$ is a \$200 coordination subscription and \$100 of maintenance and training. A driver incentive of \$0.0075 per coupled mile \citep{nacfe2016} is netted from $\delta_{\mathrm{ref}}$. $P_{\mathrm{req}}$ is the fleet mean of an ATRI survey reported by \citet{sujan2022}; owner-operators require about 10 months.}
+\caption{Parameters of the economic model. The uptimes $u$ and $u_{\mathrm{eff}}$ and the speed factor $\kappa$ are defined in Section~\ref{sec:payback-uptime}. $\delta_{\mathrm{ref}}$ averages NACFE's 7.5\% (follower) and 3\% (lead). $f_{\mathrm{ref}}$ is ATRI's 2025 average. $K$ is the platooning-specific cost; a truck without collision avoidance and adaptive cruise control would also need those (\$1{,}750; Section~\ref{sec:adoption}). $R$ is a \$200 coordination subscription and \$100 of maintenance and training. A driver incentive of \$0.0075 per coupled mile \citep{nacfe2016} is charged per physical coupled mile, Eq.~\eqref{eq:phi-kappa}. $P_{\mathrm{req}}$ is the fleet mean of an ATRI survey reported by \citet{sujan2022}; owner-operators require about 10 months.}
 \label{tab:economic-params}
 \end{table}
 
@@ -87,6 +87,12 @@ where $c_{\mathrm{op}}$ is the extra operating cost per mile, $c_{\mathrm{coord}
 \end{equation}
 which is zero at the operating break-even $u_{\mathrm{eff,op}}^*=R/\Phi$. Below it, the system costs more to run than it saves in fuel.
 
+One cost needs care. A driver incentive $c$ is paid on every physical coupled mile, $cMu$ a year, while the fuel saving scales with effective uptime $u\kappa$. Written per unit of effective uptime the incentive is $(cM/\kappa)\,u_{\mathrm{eff}}$, so it lowers the reference saving to
+\begin{equation}
+  \Phi(\kappa)=\delta_{\mathrm{ref}}f_{\mathrm{ref}}M-\frac{cM}{\kappa} . \label{eq:phi-kappa}
+\end{equation}
+Because a coupled mile below the reference speed earns less but costs the same, the incentive weighs more as $\kappa$ falls. Wherever the incentive is counted, $\Phi(\kappa)$ replaces $\Phi$ in Eqs.~\eqref{eq:net-savings}--\eqref{eq:combined-expanded}.
+
 If equipment costing $K$ produces constant net savings $N$, its cumulative undiscounted cash flow after $t$ years is $-K+tN$. This reaches zero at the simple payback period
 \begin{equation}
   P(u_{\mathrm{eff}})=
@@ -103,7 +109,7 @@ Payback is infinite when annual savings are zero or negative, since the fleet ne
 \end{align*}
 The minimum effective uptime that satisfies the payback rule is therefore
 \begin{equation}
-  u_{\mathrm{eff,pay}}^*=\frac{R+K/P_{\mathrm{req}}}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:payback-threshold}
+  u_{\mathrm{eff,pay}}^*=\frac{R+K/P_{\mathrm{req}}}{\Phi(\kappa)} \label{eq:payback-threshold}
 \end{equation}
 The numerator is the annual saving needed to cover recurring costs and recover the fraction $1/P_{\mathrm{req}}$ of $K$ each year, and the denominator is the annual reference saving. For a given speed factor $\kappa$, the physical uptime required is $u_{\mathrm{pay}}^*(\kappa)=u_{\mathrm{eff,pay}}^*/\kappa$, which rises as the speed-related value of coupled miles falls. We read $u_{\mathrm{eff,pay}}^*$ as a financial eligibility threshold, not a guarantee of adoption.
 
@@ -130,7 +136,7 @@ so $K_{\mathrm{ann}}=K\,\mathrm{CRF}(i,n)$. At $i=0$ future money is worth the s
 
 The total equivalent annual cost of platooning is $R+K_{\mathrm{ann}}$, and economic break-even occurs when fuel savings exactly cover it, $\Phi u_{\mathrm{eff}}=R+K\,\mathrm{CRF}(i,n)$. Solving for effective uptime gives
 \begin{equation}
-  u_{\mathrm{eff}}^*=\frac{R+K\,\mathrm{CRF}(i,n)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:economic-threshold}
+  u_{\mathrm{eff}}^*=\frac{R+K\,\mathrm{CRF}(i,n)}{\Phi(\kappa)} \label{eq:economic-threshold}
 \end{equation}
 with physical threshold $u^*(\kappa)=u_{\mathrm{eff}}^*/\kappa$ for a given speed factor. The same threshold follows from net present value. Discounting the net savings over $n$ years gives
 \begin{equation}
@@ -150,12 +156,12 @@ Taking reciprocals gives
 \begin{equation}
   u_{\mathrm{eff,pay}}^*>u_{\mathrm{eff}}^* \quad\Longleftrightarrow\quad P_{\mathrm{req}}<P_{\mathrm{crit}}\equiv\frac{1}{\mathrm{CRF}(i,n)}=\frac{1-(1+i)^{-n}}{i} \label{eq:payback-condition}
 \end{equation}
-with $P_{\mathrm{crit}}=n$ at $i=0$. The ordering depends only on the fleet's required payback, the discount rate and the equipment life. Capital cost, recurring costs, mileage and the savings parameters cancel. They set the size and feasibility of the thresholds but not which one is stricter. The critical period $P_{\mathrm{crit}}$ is the simple payback of an investment exactly at break-even, since $N(u_{\mathrm{eff}}^*)=K\,\mathrm{CRF}(i,n)$ gives $P=K/(K\,\mathrm{CRF})=P_{\mathrm{crit}}$. With the base values, $P_{\mathrm{crit}}=4.10$ years, so a fleet that requires payback within 1.5 years \citep{sujan2022} faces a stricter test than lifetime economic viability. At the base values the reference saving is $\Phi=\$1{,}959$ per year, after netting a \$0.0075 per coupled mile driver incentive from $\delta_{\mathrm{ref}}=5.25\%$ (an effective 3.69\%), and recurring costs are $R=\$300$ per year. Recurring costs alone are covered at $u_{\mathrm{eff,op}}^*=0.15$, lifetime break-even requires $u_{\mathrm{eff}}^*=0.28$, and the payback rule requires $u_{\mathrm{eff,pay}}^*=0.51$. The payback band therefore spans effective uptimes from 0.28 to 0.51. At a speed factor of $\kappa=1$, a truck must travel about half of its mileage coupled before a fleet requiring a 1.5-year payback will buy. That is well above the ideal platooning conditions Daimler found only about 20\% of the time \citep{commercialmotor2019}. Figure~\ref{fig:payback-map} shows how the payback period depends on equipment cost and effective uptime.
+with $P_{\mathrm{crit}}=n$ at $i=0$. The ordering depends only on the fleet's required payback, the discount rate and the equipment life. Capital cost, recurring costs, mileage and the savings parameters cancel. They set the size and feasibility of the thresholds but not which one is stricter. The critical period $P_{\mathrm{crit}}$ is the simple payback of an investment exactly at break-even, since $N(u_{\mathrm{eff}}^*)=K\,\mathrm{CRF}(i,n)$ gives $P=K/(K\,\mathrm{CRF})=P_{\mathrm{crit}}$. With the base values, $P_{\mathrm{crit}}=4.10$ years, so a fleet that requires payback within 1.5 years \citep{sujan2022} faces a stricter test than lifetime economic viability. We evaluate the thresholds at the speed factor the simulations give behind a human-driven lead truck in congestion, $\kappa=u_{\mathrm{eff}}/u=0.282/0.326=0.87$ (Section~\ref{sec:results-uptime}), the lower of the two lead trucks and so the conservative choice. At the base values the reference saving is then $\Phi(\kappa)=\$1{,}831$ per year, after charging the \$0.0075 driver incentive per coupled mile (Eq.~\eqref{eq:phi-kappa}), and recurring costs are $R=\$300$ per year. Recurring costs alone are covered at $u_{\mathrm{eff,op}}^*=0.16$, lifetime break-even requires $u_{\mathrm{eff}}^*=0.30$, and the payback rule requires $u_{\mathrm{eff,pay}}^*=0.55$. The payback band therefore spans effective uptimes from 0.30 to 0.55. (At $\kappa=1$ the three thresholds would be 0.15, 0.28 and 0.51.) At $\kappa=0.87$, a truck must travel about 63\% of its mileage coupled before a fleet requiring a 1.5-year payback will buy. That is well above the ideal platooning conditions Daimler found only about 20\% of the time \citep{commercialmotor2019}. Figure~\ref{fig:payback-map} shows how the payback period depends on equipment cost and effective uptime.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{s6_payback_map.png}
-  \caption{Simple payback period as a function of equipment cost per truck $K$ and effective uptime $u_{\mathrm{eff}}$, at the base values of Table~\ref{tab:economic-params}. Shading bands the payback period. The dark blue curve marks the base fleet requirement of 1.5 years ($u_{\mathrm{eff,pay}}^*$) and the orange curve the critical period $P_{\mathrm{crit}}=4.1$ years ($u_{\mathrm{eff}}^*$). Below the orange curve the investment loses money over its life. In the gray region, savings never exceed recurring costs. Computed by \texttt{scripts/s6\_payback.py}.}
+  \caption{Simple payback period as a function of equipment cost per truck $K$ and effective uptime $u_{\mathrm{eff}}$, at the base values of Table~\ref{tab:economic-params}, with the driver incentive charged per coupled mile at $\kappa=0.87$. Shading bands the payback period. The dark blue curve marks the base fleet requirement of 1.5 years ($u_{\mathrm{eff,pay}}^*$) and the orange curve the critical period $P_{\mathrm{crit}}=4.1$ years ($u_{\mathrm{eff}}^*$). Below the orange curve the investment loses money over its life. In the gray region, savings never exceed recurring costs. Computed by \texttt{scripts/s6\_payback.py}.}
   \label{fig:payback-map}
 \end{figure}
 
@@ -165,7 +171,7 @@ with $P_{\mathrm{crit}}=n$ at $i=0$. The ordering depends only on the fleet's re
 \end{equation}
 in which platooning has nonnegative NPV but fails the fleet's payback rule. We call it the \emph{payback band}. Its width,
 \begin{equation}
-  \Delta u_{\mathrm{eff}}^*=\frac{K}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M}\left[\frac{1}{P_{\mathrm{req}}}-\mathrm{CRF}(i,n)\right] \label{eq:payback-gap}
+  \Delta u_{\mathrm{eff}}^*=\frac{K}{\Phi(\kappa)}\left[\frac{1}{P_{\mathrm{req}}}-\mathrm{CRF}(i,n)\right] \label{eq:payback-gap}
 \end{equation}
 is the extra utilization that fleets demand beyond break-even. It is the region where a technology that pays over its lifetime still does not get bought. We first expected a wave-absorbing lead truck to carry platoons across it by raising their uptime. Section~\ref{sec:uptime} finds instead that absorption lowers the band itself, through a fuel saving that does not depend on coupling (Section~\ref{sec:payback-smoothing}). Appendix~\ref{app:payback} tabulates the operating regions on either side of the band.
 
@@ -179,19 +185,19 @@ Sections~\ref{sec:controller}--\ref{sec:uptime} show that an absorbing truck sav
 \end{equation}
 per year. This saving does not depend on uptime, so it enters the net savings of Eq.~\eqref{eq:net-savings} as a negative recurring cost, $N=\Phi u_{\mathrm{eff}}-(R-S_{\mathrm{sm}})$, and lowers every threshold by $S_{\mathrm{sm}}/\Phi$, down to zero. We take $g_s=0.0085$~gallons per mile, the lead truck's own saving under the conservative affine fuel model (Section~\ref{sec:results-private-public}). This is the saving of a single absorbing truck on the crossings of Section~\ref{sec:uptime}. Section~\ref{sec:penetration} measures the absorber's own saving again in mixed traffic, where it depends on how many trucks absorb, and the adoption model of Section~\ref{sec:adoption} uses that value instead. A fleet that owns both trucks of the platoon would instead count the pair's average of 0.0106 gallons per mile, about a quarter more. We take $p=f_{\mathrm{ref}}\times7.0~\mathrm{mpg}=\$3.37$ per gallon, consistent with the fuel cost per mile used throughout. No source reports the share of a truck's mileage driven in stop-and-go traffic, so we construct $s$ for the fleets our design targets: a truck covering about 440 miles per working day that crosses the 28-mile I-24 SMART corridor \citep{tdot_smart} once a day at peak has $s\approx6\%$, and one that crosses twice has $s\approx13\%$. We take $s=10\%$ as the base case and vary it from 5\% to 25\%. We assume the absorber runs on the platooning equipment, so it adds nothing to $K$.
 
-With these values, smoothing saves \$315 per truck per year, more than the \$300 of recurring costs, so recurring costs are covered without any coupling ($u^*_{\mathrm{eff,op}}=0$). Lifetime break-even falls from $u_{\mathrm{eff}}^*=0.28$ to 0.12, and the 1.5-year payback requirement from $u_{\mathrm{eff,pay}}^*=0.51$ to 0.35 (Figure~\ref{fig:payback-smoothing}). At $s=5\%$ the payback threshold is 0.43, and at $s=25\%$ it is 0.11. At $s=25\%$, or with diesel 60\% dearer \citep{fleetowner2026}, lifetime break-even falls to zero: on a heavily congested corridor the absorber repays the equipment by itself, and coupling is a bonus. Smoothing therefore does more than add to platooning's case: on congested corridors it carries much of it.
+With these values, smoothing saves \$315 per truck per year, more than the \$300 of recurring costs, so recurring costs are covered without any coupling ($u^*_{\mathrm{eff,op}}=0$). The margin is thin: at $s=10\%$ smoothing beats the recurring costs by only \$15 a year, so on its own it would take about 70 years to repay the \$1{,}050 kit. With no coupling at all, smoothing repays the kit within the 1.5 years fleets require only at $s\geq32\%$, and over the kit's five-year life only at $s\geq18\%$. For a truck that already has a platooning kit, the absorbing mode is not a purchase but a software setting, and it pays from the first year. Lifetime break-even falls from $u_{\mathrm{eff}}^*=0.30$ to 0.13, and the 1.5-year payback requirement from $u_{\mathrm{eff,pay}}^*=0.55$ to 0.37 (Figure~\ref{fig:payback-smoothing}). At $s=5\%$ the payback threshold is 0.46, and at $s=25\%$ it is 0.12. At $s=25\%$ lifetime break-even falls to zero, and with diesel 60\% dearer \citep{fleetowner2026} to 0.01: on a heavily congested corridor the absorber repays the equipment by itself, and coupling is a bonus. Smoothing therefore does more than add to platooning's case: on congested corridors it carries much of it.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{s6_payback_map_smoothing.png}
-  \caption{Simple payback period as in Figure~\ref{fig:payback-map}, with the absorber's smoothing saving included ($s=10\%$ of miles congested). Solid curves are the 1.5-year requirement (dark blue) and lifetime break-even (orange) with smoothing. Dashed curves repeat them without smoothing, from Figure~\ref{fig:payback-map}. Smoothing covers recurring costs at every uptime, so the gray region disappears. Computed by \texttt{scripts/s6\_payback.py --smoothing}.}
+  \caption{Simple payback period as in Figure~\ref{fig:payback-map}, with the absorber's smoothing saving included ($s=10\%$ of miles congested), $\kappa=0.87$. Solid curves are the 1.5-year requirement (dark blue) and lifetime break-even (orange) with smoothing. Dashed curves repeat them without smoothing, from Figure~\ref{fig:payback-map}. Smoothing covers recurring costs at every uptime, so the gray region disappears. Computed by \texttt{scripts/s6\_payback.py --smoothing}.}
   \label{fig:payback-smoothing}
 \end{figure}
 \subsection{Operational feasibility}
 
 If both financial requirements must hold, the required effective uptime is
 \begin{equation}
-  u_{\mathrm{eff,req}}^*=\max\left(u_{\mathrm{eff}}^*,u_{\mathrm{eff,pay}}^*\right)=\frac{R+K\max\left(\mathrm{CRF}(i,n),\,1/P_{\mathrm{req}}\right)}{\delta_{\mathrm{ref}}f_{\mathrm{ref}}M} \label{eq:combined-expanded}
+  u_{\mathrm{eff,req}}^*=\max\left(u_{\mathrm{eff}}^*,u_{\mathrm{eff,pay}}^*\right)=\frac{R+K\max\left(\mathrm{CRF}(i,n),\,1/P_{\mathrm{req}}\right)}{\Phi(\kappa)} \label{eq:combined-expanded}
 \end{equation}
 and the feasibility condition is $u\kappa\geq u_{\mathrm{eff,req}}^*$. Since $u\leq1$, this cannot be met at a given speed factor when $u_{\mathrm{eff,req}}^*/\kappa>1$. When the smoothing saving is counted, $R$ is replaced by $R-S_{\mathrm{sm}}$ here and in Appendix~\ref{app:payback}. More generally, the maximum jointly achievable effective uptime must reach the threshold, and uptime and speed must be considered together because the conditions that maximize coupled mileage need not maximize coupled speed. Continuous coupling is therefore not necessarily enough: if trucks travel too slowly, their aerodynamic savings may not justify the investment even at 100\% uptime. Appendix~\ref{app:payback} derives the lowest constant speed at which payback is possible.
 

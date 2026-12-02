@@ -4,7 +4,7 @@
 
 The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}. The economic model of Section~\ref{sec:payback} is in \texttt{economics.py}, and the WaveX loader, gap filling, wave statistics and virtual leaders of Section~\ref{sec:wavex} are in \texttt{wavex.py}.
 
-The test suite (\texttt{tests/test\_*.py}, 209 tests in total) checks the following properties. Every test is seeded, so the suite gives the same result on every run.
+The test suite (\texttt{tests/test\_*.py}, 213 tests in total) checks the following properties. Every test is seeded, so the suite gives the same result on every run.
 
 \textbf{Driver model.}
 \begin{itemize}
@@ -29,6 +29,7 @@ The test suite (\texttt{tests/test\_*.py}, 209 tests in total) checks the follow
   \item \textbf{Capital recovery.} $\mathrm{CRF}(i,n)$ matches its closed form and tends to $1/n$ as $i\to0$. Annualized capital cost, net present value and payback agree with hand calculations at the base values.
   \item \textbf{Inversion.} Payback evaluated at $u_{\mathrm{eff,pay}}^*$ returns $P_{\mathrm{req}}$, net present value at $u_{\mathrm{eff}}^*$ is zero, and payback is infinite when savings do not exceed recurring costs.
   \item \textbf{Ordering.} Over random parameter draws, $u_{\mathrm{eff,pay}}^*>u_{\mathrm{eff}}^*$ exactly when $P_{\mathrm{req}}<P_{\mathrm{crit}}$.
+  \item \textbf{Driver incentive.} Charged per coupled mile, the reference saving is $\Phi(\kappa)=\delta_{\mathrm{ref}}f_{\mathrm{ref}}M-cM/\kappa$: at $\kappa=1$ it reproduces the earlier netting (\$1{,}958.55), a lower $\kappa$ raises every threshold, and a platoon coupled all year at the minimum constant speed of Appendix~\ref{app:payback} pays back in exactly $P_{\mathrm{req}}$.
   \item \textbf{Published benchmark.} With NACFE's calculator inputs, the model reproduces its payback periods of 23.4, 13.4 and 24.0 months \citep{nacfe2016}.
 \end{itemize}
 
