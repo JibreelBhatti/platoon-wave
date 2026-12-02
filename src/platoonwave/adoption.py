@@ -549,6 +549,7 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
     b_file        Experiment B summary to read (e.g. the noise-0.1 run for the structural variant)
     gs_scale      multiplies Experiment B's private smoothing advantage (sensitivity)
     public_scale  multiplies Experiment A's public saving per absorber (sensitivity; accounting only)
+                  on top of config.MATCH.public_day_factor, which moves the 9 July saving to the median day
     """
     from . import config
 
@@ -559,7 +560,7 @@ def evaluate_variants(match=None, econ=None, peaked: bool = False, seed=None, ve
                               pd.read_csv(config.TABLES / "s9c_reach_cumulative_noise0.2.csv"),
                               money.kg_per_gal, mt.reach_depth)
     curves = Curves(base.shares, base.gs_gal_per_mi * gs_scale, base.public_shape,
-                    base.public_kg_per_absorber_mi * public_scale)
+                    base.public_kg_per_absorber_mi * mt.public_day_factor * public_scale)
     t0 = time.time()
     tables = build_tables(corridor, seed if seed is not None else [config.SIM.base_seed, 11],
                           min_trucks=mt.min_trucks)

@@ -192,3 +192,16 @@ def test_kit_threshold_is_payback_times_net_benefit():
     assert n > 0
     assert m.kit_threshold(level=0.5) == pytest.approx(MONEY.payback_yr * n, rel=1e-3)
     assert m.kit_threshold(level=0.5, start="none") == pytest.approx(MONEY.payback_yr * n, rel=1e-3)
+
+
+def test_public_day_factor_is_below_one_and_matches_check_days():
+    """The public saving is moved from 9 July (largest waves) to the median day: conservative, so < 1,
+    and equal to check_days.py's ratio when that table exists."""
+    from platoonwave import config
+    f = config.MATCH.public_day_factor
+    assert 0.5 < f < 1.0
+    path = config.TABLES / "check_days.csv"
+    if not path.exists():
+        pytest.skip("check_days.csv not generated (scripts/checks/check_days.py)")
+    d = pd.read_csv(path).set_index("case")
+    assert f == pytest.approx(float(d.loc["median", "public100_vs_base"]), abs=0.005)
