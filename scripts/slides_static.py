@@ -63,7 +63,6 @@ def dips() -> None:
 {_dip_row(14, DIP_ORDINARY, WIDTH_ORDINARY, ORANGE, ORANGE_TEXT)}
 <text x="0" y="114" font-size="17" fill="{BLUE}" font-weight="700">Absorbing truck</text>
 {_dip_row(114, DIP_ABSORBING, WIDTH_ABSORBING, BLUE, BLUE)}
-<text x="364" y="198" font-size="15" fill="{SOFT}" text-anchor="end">line above each vehicle = its speed dip</text>
 </svg>'''
     write("dips", svg)
 
@@ -97,7 +96,7 @@ def corridor() -> None:
 <text x="{PAD}" y="104" font-size="22" fill="{INK}" font-weight="600">Nashville</text>
 <text x="{end:.1f}" y="104" font-size="22" fill="{INK}" font-weight="600" text-anchor="end">Chattanooga</text>
 <text x="{STRIP_W / 2:.0f}" y="104" font-size="22" fill="{SOFT}" text-anchor="middle">I-24 · {MM_CHATTANOOGA - MM_NASHVILLE:.0f} miles</text>
-<text x="{PAD}" y="28" font-size="20" fill="{BLUE}" font-weight="700">I-24 MOTION ({MOTION[1] - MOTION[0]:.0f} mi): films every vehicle</text>
+<text x="{PAD}" y="28" font-size="20" fill="{BLUE}" font-weight="700">I-24 MOTION ({MOTION[1] - MOTION[0]:.0f} mi)</text>
 <text x="{smart1 + 17:.1f}" y="52" font-size="20" fill="{ORANGE_TEXT}" font-weight="600">← congested: {smart_mi:.0f} mi</text>
 <text x="{bott0 - 16:.1f}" y="52" font-size="20" fill="{ORANGE_TEXT}" font-weight="600" text-anchor="end">{BOTTLENECK_MI:.0f} mi bottleneck →</text>
 </svg>'''
@@ -135,8 +134,7 @@ def split(values: tuple | None = None) -> None:
             parts.append(f'<text x="{x0 + 14:.1f}" y="{y + BAR_H / 2 + 8:.0f}" font-size="24" fill="#ffffff" font-weight="600">{text}</text>')
             x0 += w
     cap_y = ROW + BAR_H + 34
-    parts.append(f'<text x="0" y="{cap_y}" font-size="24" fill="{SOFT}">{total:.1f} kt a year in all. Drafting is all '
-                 f'the fleets’; {public:.1f} of the {own + public:.1f} kt of smoothing goes to the traffic behind.</text>')
+    parts.append(f'<text x="0" y="{cap_y}" font-size="24" fill="{SOFT}">{total:.1f} kt a year</text>')
     h = cap_y + 10
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SPLIT_W} {h}" width="{SPLIT_W}" height="{h}" '
            f'font-family="{FONT}" role="img" aria-label="The corridor\'s CO2 saving, {total:.1f} kt a year. By source: '

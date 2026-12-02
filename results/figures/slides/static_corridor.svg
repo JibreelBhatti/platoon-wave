@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1664 120" width="1664" height="120" font-family="Inter, Arial, sans-serif" role="img" aria-label="The 133-mile I-24 corridor from Nashville to Chattanooga, to scale, with the congested I-24 SMART Corridor and the I-24 MOTION testbed near Nashville, and the Chattanooga bottleneck.">
+<line x1="40" y1="60" x2="1624.0" y2="60" stroke="#d3cfc3" stroke-width="16" stroke-linecap="round"/>
+<line x1="51.9" y1="60" x2="385.4" y2="60" stroke="#f47230" stroke-width="16" stroke-linecap="round"/>
+<line x1="1535.9" y1="60" x2="1624.0" y2="60" stroke="#f47230" stroke-width="16" stroke-linecap="round"/>
+<rect x="123.4" y="40" width="50.0" height="40" rx="6" fill="#257de0"/>
+<text x="40" y="104" font-size="22" fill="#14213d" font-weight="600">Nashville</text>
+<text x="1624.0" y="104" font-size="22" fill="#14213d" font-weight="600" text-anchor="end">Chattanooga</text>
+<text x="832" y="104" font-size="22" fill="#4a5568" text-anchor="middle">I-24 · 133 miles</text>
+<text x="40" y="28" font-size="20" fill="#257de0" font-weight="700">I-24 MOTION (4 mi)</text>
+<text x="402.4" y="52" font-size="20" fill="#c4521a" font-weight="600">← congested: 28 mi</text>
+<text x="1519.9" y="52" font-size="20" fill="#c4521a" font-weight="600" text-anchor="end">7 mi bottleneck →</text>
+</svg>

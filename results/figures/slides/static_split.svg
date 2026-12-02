@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1664 150" width="1664" height="150" font-family="Inter, Arial, sans-serif" role="img" aria-label="The corridor's CO2 saving, 9.2 kt a year. By source: drafting 4.2 kt, smoothing 5.0 kt. By who gains: the fleets that buy the kit 4.6 kt, everyone else 4.6 kt, for free.">
+<text x="0" y="32" font-size="22" fill="#4a5568" font-weight="600">by source</text>
+<clipPath id="r0"><rect x="186" y="0" width="1478" height="48" rx="6"/></clipPath>
+<rect x="186.0" y="0" width="676.0" height="48" fill="#257de0" clip-path="url(#r0)"/>
+<text x="200.0" y="32" font-size="24" fill="#ffffff" font-weight="600">drafting 4.2 kt (46%)</text>
+<rect x="862.0" y="0" width="802.0" height="48" fill="#2a9d8f" clip-path="url(#r0)"/>
+<text x="876.0" y="32" font-size="24" fill="#ffffff" font-weight="600">smoothing 5.0 kt (54%)</text>
+<text x="0" y="90" font-size="22" fill="#4a5568" font-weight="600">by who gains</text>
+<clipPath id="r1"><rect x="186" y="58" width="1478" height="48" rx="6"/></clipPath>
+<rect x="186.0" y="58" width="734.3" height="48" fill="#14213d" clip-path="url(#r1)"/>
+<text x="200.0" y="90" font-size="24" fill="#ffffff" font-weight="600">fleets that buy the kit 4.6 kt</text>
+<rect x="920.3" y="58" width="743.7" height="48" fill="#8a93a3" clip-path="url(#r1)"/>
+<text x="934.3" y="90" font-size="24" fill="#ffffff" font-weight="600">everyone else, free 4.6 kt</text>
+<text x="0" y="140" font-size="24" fill="#4a5568">9.2 kt a year</text>
+</svg>

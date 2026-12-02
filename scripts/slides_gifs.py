@@ -80,10 +80,10 @@ def jam() -> None:
     v_ref = float(res.v[0, 0])                       # the evenly spaced cars' common speed
     car_len = config.CAR.length
     # (sim start, sim end, GIF frames, note); the jumps between phases are labelled on screen
-    phases = [(0.0, 9.0, 14, "evenly spaced, all at the same speed"),
+    phases = [(0.0, 9.0, 14, "evenly spaced"),
               (9.0, 15.0, 16, "one driver taps the brakes"),
-              (60.0, 75.0, 12, "each driver behind brakes a little harder"),
-              (360.0, 392.0, 42, "stop-and-go, with no bottleneck and no crash")]
+              (60.0, 75.0, 12, "each brakes a little harder"),
+              (360.0, 392.0, 42, "stop-and-go")]
     frames, which = [], []
     for p, (a, b, nf, _) in enumerate(phases):
         frames += list(np.round(np.linspace(a, b, nf) / dt).astype(int))
@@ -202,14 +202,13 @@ def platoon() -> None:
         tag.set_position(((x_fol + x_lead - L) / 2, -6.6))
         if linked:
             link.set_data([x_fol, x_lead - L], [0, 0])
-            tag.set_text("linked: the follower drafts")
+            tag.set_text("follower drafts")
             tag.set_color(BLUE)
         else:
             link.set_data([], [])
-            tag.set_text("follower drops back: link lost")
+            tag.set_text("link lost")
             tag.set_color(BRAKE)
-        label.set_text("Linked: the follower rides in the leader’s wake and pushes less air" if tt < cut0
-                       else "A car cuts in: the follower must drop back, and the link breaks")
+        label.set_text("Linked" if tt < cut0 else "Cut-in")
         return []
 
     save(fig, update, len(t), "platoon", dpi=80)
@@ -287,8 +286,8 @@ def absorb() -> None:
     lo = float(min(x_o[:, -1].min(), x_a[:, -1].min())) - 8
     fig = plt.figure(figsize=(14, 5.6), facecolor=BG)
     arts = {}
-    for key, x, v, c, title, col, y in (("o", x_o, v_o, c_o, "Ordinary truck: the wave grows behind it", ORANGE, 0.56),
-                                        ("a", x_a, v_a, c_a, "Absorbing truck: only a ripple behind it", BLUE, 0.1)):
+    for key, x, v, c, title, col, y in (("o", x_o, v_o, c_o, "Ordinary truck", ORANGE, 0.56),
+                                        ("a", x_a, v_a, c_a, "Absorbing truck", BLUE, 0.1)):
         ax = fig.add_axes([0.01, y, 0.75, 0.3])
         ax.set_facecolor(BG)
         ax.set_xlim(lo, 30)
@@ -311,7 +310,7 @@ def absorb() -> None:
         bx.axis("off")
         bx.add_patch(Rectangle((0, 0), 1, 1, color="#efece3", zorder=0))
         bar = bx.add_patch(Rectangle((0, 0), 0, 1, color=col, zorder=1))
-        fig.text(0.79, y + 0.2, "fuel burned by the cars behind", fontsize=14, color=INK_2)
+        fig.text(0.79, y + 0.2, "fuel, cars behind", fontsize=14, color=INK_2)
         arts[key] = (x, v, np.gradient(v, DT, axis=0), vehs, stop_txt, bar, c / c_o[int(48 / DT)])
     step = 6                                          # 0.6 s per frame at 12 fps: 7.2x real time
     frames = list(np.arange(int(3 / DT), int(48 / DT), step)) + [int(48 / DT)] * 8
@@ -373,8 +372,8 @@ def standard() -> None:
 
     fig = plt.figure(figsize=(12, 6.4), facecolor=BG)
     panels = []
-    for title, y, same in (("Each fleet may pair only with its own trucks", 0.55, True),
-                           ("Shared standard: any two equipped trucks may pair", 0.1, False)):
+    for title, y, same in (("Own fleet only", 0.55, True),
+                           ("Shared standard", 0.1, False)):
         ax = fig.add_axes([0.02, y, 0.96, 0.3])
         ax.set_facecolor(BG)
         ax.set_xlim(-1, L_CORR + 4 + 20 * BAR_PER_PLATOON + 1)
@@ -382,14 +381,13 @@ def standard() -> None:
         ax.axis("off")
         ax.add_patch(Rectangle((0, 0.08), L_CORR, 0.9, color=ROAD, zorder=0))
         ax.add_patch(Rectangle((0, -0.98), L_CORR, 0.9, color=ROAD, zorder=0))
-        ax.text(0, 1.2, title, fontsize=17, weight="bold", color=INK, va="bottom")
+        ax.text(0, 1.2, title, fontsize=20, weight="bold", color=INK, va="bottom")
+        ax.text(L_CORR + 4, 1.2, "platoons", fontsize=15, color=INK_2, va="bottom")
         rects = [ax.add_patch(Rectangle((-10, 0), TRUCK_W, 0.5, color=cols[tr["fleet"]], zorder=3)) for tr in trucks]
         links = [ax.plot([], [], color=INK, lw=4, zorder=4)[0] for _ in range(len(trucks))]
         cb = ax.add_patch(Rectangle((L_CORR + 4, -0.45), 0, 0.9, color=INK, zorder=2))
         count = ax.text(L_CORR + 4, 0.0, "", fontsize=22, color="white", weight="bold", ha="left", va="center", zorder=3)
         panels.append((same, rects, links, (cb, count)))
-    fig.text(0.02, 0.02, "Illustration. Colours are fleets; a black bar joins two trucks nose to tail in one lane. "
-             "Dark bar at right: platoons on the road now.", fontsize=14, color=INK_2)
     frames = np.arange(140, 140 + 84)               # once the corridor has filled; 7 s at 12 fps
 
     def update(f):
@@ -477,7 +475,7 @@ def union(shares: tuple | None = None) -> None:
     bx.add_patch(Rectangle((0, 0), 1, 1, color="#efece3", zorder=0))
     seg_d = bx.add_patch(Rectangle((0, 0), 0, 1, color=BLUE, zorder=1))
     seg_a = bx.add_patch(Rectangle((d_share, 0), 0, 1, color=TEAL, zorder=1))
-    fig.text(0.04, 0.215, "CO₂ the same kit saves on the corridor, a year:", fontsize=15, color=INK_2)
+    fig.text(0.04, 0.215, "Corridor CO₂ saved, a year", fontsize=15, color=INK_2)
     lab_d = fig.text(0.04, 0.015, "", fontsize=15, color=BLUE, weight="bold")
     lab_a = fig.text(0.04 + 0.92 * d_share + 0.01, 0.015, "", fontsize=15, color="#1f7a6f", weight="bold")
 
@@ -510,19 +508,19 @@ def union(shares: tuple | None = None) -> None:
             badge.get_bbox_patch().set_facecolor(BLUE)
         badge.set_position((x_lead - L / 2 if absorbing[f] else (x_fol - L + x_lead) / 2, 5.6))
         if not absorbing[f]:
-            head.set_text("Traffic flowing: the pair drafts")
+            head.set_text("Drafting")
         elif linked[f] and tt < 3.5:
-            head.set_text("A wave ahead: the lead truck eases off early and hangs back")
+            head.set_text("Wave ahead: absorbing")
         elif not linked[f]:
-            head.set_text("Below 40 mph the platoon unlinks, by design; the lead truck keeps absorbing")
+            head.set_text("Below 40 mph: unlinked, still absorbing")
         else:
-            head.set_text("Back above 40 mph: the platoon re-links")
+            head.set_text("Re-linked")
         seg_d.set_width(float(bar_d[f]))
         seg_a.set_width(float(bar_a[f]))
         seg_d.set_visible(bool(bar_d[f] > 0))
         seg_a.set_visible(bool(bar_a[f] > 0))
         lab_d.set_text("drafting" if bar_d[f] > 0.06 else "")
-        lab_a.set_text("absorbing: the trucks + everyone behind" if bar_a[f] > 0.06 else "")
+        lab_a.set_text("absorbing" if bar_a[f] > 0.06 else "")
         return []
 
     save(fig, update, len(t), "union", dpi=72)
