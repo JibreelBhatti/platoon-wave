@@ -13,6 +13,7 @@ K              upfront equipment cost                      k            ($)
 P_req          required simple payback                     p_req        (yr)
 i, n           discount rate, equipment life               i, n
 kappa          coupled-mileage-weighted speed factor       kappa
+c              driver incentive per coupled mile           coupled_mile_cost ($/coupled mi)
 
 Conventions
 -----------
@@ -37,6 +38,7 @@ def delta_net(delta_ref: float, f_ref: float, coupled_mile_cost: float = 0.0) ->
 
     A cost paid per coupled mile (for example a driver incentive) scales with
     uptime, so it cannot sit in R. It is netted from the saving instead.
+    This is exact only at kappa = 1; use reference_savings_net for the general case.
     """
     if f_ref <= 0:
         raise ValueError("f_ref must be positive")
@@ -48,6 +50,31 @@ def reference_savings(delta_ref: float, f_ref: float, annual_miles: float) -> fl
     if f_ref < 0 or annual_miles < 0:
         raise ValueError("f_ref and annual_miles must be nonnegative")
     return delta_ref * f_ref * annual_miles
+
+
+def reference_savings_net(delta_ref: float, f_ref: float, annual_miles: float,
+                          coupled_mile_cost: float = 0.0, kappa: float = 1.0) -> float:
+    """Phi(kappa) = delta_ref*f_ref*M - c*M/kappa, in $/yr (Eq. fuel-savings with the incentive).
+
+    The fuel saving scales with effective uptime u_eff = u*kappa, but a driver incentive is paid
+    per physical coupled mile, u*M. Written per unit of effective uptime, the incentive is
+    c*M*u = (c*M/kappa)*u_eff, so it lowers Phi by c*M/kappa. At kappa = 1 this equals
+    reference_savings(delta_net(...)); at kappa < 1 the incentive weighs more, because each
+    coupled mile earns less than a mile at v_ref but costs the same.
+    """
+    _check_positive(kappa=kappa)
+    return reference_savings(delta_ref, f_ref, annual_miles) - coupled_mile_cost * annual_miles / kappa
+
+
+def min_constant_speed_ratio_sq(k: float, p_req: float, delta_ref: float, f_ref: float,
+                                annual_miles: float, r: float, coupled_mile_cost: float = 0.0) -> float:
+    """Smallest (v/v_ref)^2 at which a platoon coupled all year at constant speed v pays back
+    within P_req: (R + K/P_req + c*M) / (delta_ref*f_ref*M) (Appendix B, with the incentive).
+    At constant speed kappa = (v/v_ref)^2 and u = 1, so N = delta*f*M*kappa - c*M - R.
+    """
+    _check_positive(p_req=p_req)
+    return _ratio(r + k / p_req + coupled_mile_cost * annual_miles,
+                  reference_savings(delta_ref, f_ref, annual_miles))
 
 
 def recurring_cost(annual_miles: float, c_op: float = 0.0, c_coord: float = 0.0,
@@ -216,21 +243,20 @@ def thresholds(k: float, p_req: float, i: float, n: float, phi: float, r: float)
 
 
 def thresholds_from_config(econ=None, *, net_of_coupled_mile_cost: bool = True,
-                           include_smoothing: bool = False) -> Thresholds:
+                           include_smoothing: bool = False, kappa: float = 1.0) -> Thresholds:
     """Thresholds for a config.Economics instance (defaults to config.ECON).
 
-    ``net_of_coupled_mile_cost`` subtracts the per-coupled-mile driver
-    incentive from delta_ref. It is the open [DECIDE B] choice in config.py.
+    ``net_of_coupled_mile_cost`` charges the driver incentive per physical coupled
+    mile, so Phi = Phi(kappa) (reference_savings_net). ``kappa`` is the speed factor of
+    the coupled miles; at the default 1 this reproduces the earlier netting of delta_ref.
     ``include_smoothing`` adds the absorber's fuel saving on congested miles (Block F).
     It is subtracted from R, so Thresholds.r is then the net recurring cost R - S_sm.
     """
     from platoonwave import config  # imported here so this module stays dependency-free
 
     e = econ if econ is not None else config.ECON
-    delta = e.savings_coupled
-    if net_of_coupled_mile_cost:
-        delta = delta_net(delta, e.fuel_cost_per_mi, e.coupled_mile_cost)
-    phi = reference_savings(delta, e.fuel_cost_per_mi, e.annual_miles)
+    c = e.coupled_mile_cost if net_of_coupled_mile_cost else 0.0
+    phi = reference_savings_net(e.savings_coupled, e.fuel_cost_per_mi, e.annual_miles, c, kappa)
     r = recurring_cost(e.annual_miles, e.operating_cost_per_mi, e.coordination_cost_per_yr,
                        e.lead_penalty_per_yr, e.hassle_cost_per_yr)
     if include_smoothing:

@@ -247,3 +247,41 @@ def test_smoothing_saving_scales_with_fuel_price():
     s_base = plain.r - base.r
     assert ec.thresholds_from_config(replace(config.ECON, fuel_cost_per_mi=2 * config.ECON.fuel_cost_per_mi)).r - dear.r \
         == pytest.approx(2 * s_base)
+
+# ---------------------------------------------------------------- driver incentive per coupled mile
+def test_incentive_at_kappa_one_reproduces_the_netted_saving():
+    """Phi(1) = delta*f*M - c*M equals the earlier reference_savings(delta_net(...)): $1,958.55."""
+    from platoonwave import config
+    e = config.ECON
+    old = ec.reference_savings(ec.delta_net(e.savings_coupled, e.fuel_cost_per_mi, e.coupled_mile_cost),
+                               e.fuel_cost_per_mi, e.annual_miles)
+    new = ec.reference_savings_net(e.savings_coupled, e.fuel_cost_per_mi, e.annual_miles, e.coupled_mile_cost, 1.0)
+    assert new == pytest.approx(old) == pytest.approx(1_958.55)
+    assert ec.thresholds_from_config(kappa=1.0) == ec.thresholds_from_config()
+
+
+def test_incentive_is_charged_per_physical_coupled_mile():
+    """Net saving at physical uptime u: delta*f*M*u*kappa - c*M*u, whatever kappa is."""
+    d, f, m, c, kappa, u = 0.0525, 0.482, 110_000, 0.0075, 0.865, 0.4
+    phi = ec.reference_savings_net(d, f, m, c, kappa)
+    assert phi == pytest.approx(2_783.55 - 825 / kappa)
+    assert phi * (u * kappa) == pytest.approx(d * f * m * u * kappa - c * m * u)
+
+
+def test_lower_kappa_raises_every_threshold():
+    hi = ec.thresholds_from_config(kappa=1.0)
+    lo = ec.thresholds_from_config(kappa=0.865)
+    assert lo.phi < hi.phi
+    assert lo.u_operating > hi.u_operating and lo.u_breakeven > hi.u_breakeven and lo.u_pay > hi.u_pay
+    gross_hi = ec.thresholds_from_config(net_of_coupled_mile_cost=False, kappa=1.0)
+    gross_lo = ec.thresholds_from_config(net_of_coupled_mile_cost=False, kappa=0.865)
+    assert gross_hi == gross_lo                      # with no incentive, kappa does not enter Phi
+
+
+def test_minimum_constant_speed_pays_back_exactly():
+    """At (v/v_ref)^2 from the formula, a platoon coupled all year at that speed pays back in P_req."""
+    d, f, m, c, k, p_req, r = 0.0525, 0.482, 110_000, 0.0075, 1_050, 1.5, 300
+    ratio = ec.min_constant_speed_ratio_sq(k, p_req, d, f, m, r, c)
+    net = d * f * m * ratio - c * m - r              # u = 1, kappa = ratio
+    assert k / net == pytest.approx(p_req)
+    assert ratio == pytest.approx((r + k / p_req + c * m) / (d * f * m))
