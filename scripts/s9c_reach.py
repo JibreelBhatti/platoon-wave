@@ -5,6 +5,8 @@ Run from the repo root (needs s0c_wavex.py outputs):
     python3 scripts/s9c_reach.py --noise 0.2              # noisy drivers regenerate waves: lower bound
     python3 scripts/s9c_reach.py --n-leaders 20           # quick look
     python3 scripts/s9c_reach.py --truck-share 0 --n-behind 10   # check against Figure 3's public bar
+    python3 scripts/s9c_reach.py --noise 0.2 --date 2024-06-12   # another day (leaders and speed field); suffix _<date>
+    python3 scripts/s9c_reach.py --noise 0.2 --dt 0.1            # time-step check; suffix _dt0.1
 
 Same chain as s9_energy.py (lead truck with cut-ins, follower truck with coupling), but behind the
 platoon drives a long string of N_BEHIND human-driven vehicles, a random mix of cars and trucks in the
@@ -206,6 +208,7 @@ def figure(pos: pd.DataFrame, cum: pd.DataFrame, title_note: str, path) -> None:
 # 4. Main
 # ---------------------------------------------------------------------------
 def main() -> None:
+    global DT
     ap = argparse.ArgumentParser(description="Reach of the absorber's public fuel saving (Experiment A)")
     ap.add_argument("--seeds", type=int, default=1)
     ap.add_argument("--n-leaders", type=int, default=None)
@@ -215,7 +218,11 @@ def main() -> None:
     ap.add_argument("--fuel", choices=["proportional", "affine"], default="affine")
     ap.add_argument("--no-cutins", action="store_true",
                     help="switch off cut-ins ahead of both trucks (bounds how much they cost the queue behind)")
+    ap.add_argument("--date", default=None, help="day of leaders and speed field (default: config.WAVEX.date)")
+    ap.add_argument("--dt", type=float, default=DT, help=f"simulation time step, s (default {DT})")
+    ap.add_argument("--tag", default="", help="extra output suffix, so a check run never overwrites a base table")
     args = ap.parse_args()
+    dt_base, DT = DT, args.dt            # one_run and the fuel counts read the module-level DT
     truck_e, car_e = (TRUCK_ENERGY_AFFINE, CAR_ENERGY_AFFINE) if args.fuel == "affine" else (TRUCK_ENERGY, CAR_ENERGY)
 
     sfx = "" if args.fuel == "affine" else "_proportional"
@@ -223,6 +230,9 @@ def main() -> None:
     sfx += "" if abs(args.truck_share - config.TRUCK_SHARE) < 1e-9 else f"_trucks{args.truck_share:g}"
     sfx += "" if args.n_behind == N_BEHIND else f"_n{args.n_behind}"
     sfx += "_nocut" if args.no_cutins else ""
+    sfx += config.day_suffix(args.date)
+    sfx += f"_dt{DT:g}" if DT != dt_base else ""
+    sfx += f"_{args.tag}" if args.tag else ""
     global DEPTHS
     DEPTHS = tuple(d for d in DEPTHS if d < args.n_behind) + (args.n_behind,)
 
@@ -235,11 +245,13 @@ def main() -> None:
     lead_cut = CutinParams(rate_safe=rate, ell=ab.cutin_ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0)
     inter_cut = InterCutinParams(rate_safe=rate, ell=ab.cutin_ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0,
                                  stay_mean_s=pl.cutter_stay_mean_s, exit_ell=pl.cutter_exit_ell)
-    vbar_fn = mean_speed_lookup(build_field(config.WAVEX.date), ab.vbar_window_s)
+    date = args.date or config.WAVEX.date
+    vbar_fn = mean_speed_lookup(build_field(date), ab.vbar_window_s)        # the same day as the leaders
     print(f"{args.n_behind} vehicles behind, truck share {args.truck_share:.2f}, noise {args.noise:g} m/s^2, "
-          f"fuel model {args.fuel}, cut-ins {'off' if args.no_cutins else 'on'}")
+          f"fuel model {args.fuel}, cut-ins {'off' if args.no_cutins else 'on'}, day {args.date or config.WAVEX.date}, "
+          f"dt {DT:g} s")
 
-    leaders = pd.read_parquet(config.DATA_PROCESSED / "virtual_leaders.parquet")
+    leaders = pd.read_parquet(config.leaders_path(date))
     ids = sorted(leaders["leader_id"].unique())[: args.n_leaders]
     rows, t0 = [], time.time()
     seg_miles: dict[int, float] = {}     # leader -> miles of its crossing (the platoon-mile denominator)

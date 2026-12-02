@@ -6,6 +6,7 @@ Run from the repo root (needs s0c_wavex.py outputs):
     python3 scripts/s10_penetration.py --no-cutins           # without cut-ins
     python3 scripts/s10_penetration.py --noise 0.1           # noisy drivers, absorbing trucks included
     python3 scripts/s10_penetration.py --workers 1           # no parallelism (slower, easier to debug)
+    python3 scripts/s10_penetration.py --date 2024-07-17     # another day's leaders and speed field; suffix _<date>
 
 A queue of N_QUEUE vehicles (cars and trucks in the I-24 truck share) follows each virtual leader.
 At adoption share a, a truck in the queue absorbs if its own uniform draw u_k < a, so the absorbers
@@ -89,6 +90,7 @@ class Settings:
     fuel: str
     shares: tuple[float, ...]
     quiet_absorbers: bool = False     # True: absorbing trucks drive without the drivers' noise
+    date: str | None = None           # day of the leaders and the speed field (None: config.WAVEX.date)
 
 
 # ---------------------------------------------------------------------------
@@ -99,7 +101,7 @@ def make_env(st: Settings, vbar_fn=None, amp_omega: tuple[float, float] | None =
     ab = config.ABSORBER
     amp, omega = amp_omega if amp_omega is not None else design_wave()
     if vbar_fn is None:
-        vbar_fn = mean_speed_lookup(build_field(config.WAVEX.date), ab.vbar_window_s)
+        vbar_fn = mean_speed_lookup(build_field(st.date or config.WAVEX.date), ab.vbar_window_s)   # same day as leaders
     affine = st.fuel == "affine"
     return {"cfg": absorber_params(amp, omega), "vbar": vbar_fn,
             "cut": CutinParams(rate_safe=ab.cutin_rate_safe, ell=ab.cutin_ell, t_ref=ab.t_min,
@@ -330,21 +332,25 @@ def main() -> None:
     ap.add_argument("--no-cutins", action="store_true")
     ap.add_argument("--fuel", choices=["proportional", "affine"], default="affine")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--date", default=None, help="day of leaders and speed field (default: config.WAVEX.date)")
+    ap.add_argument("--tag", default="", help="extra output suffix, so a check run never overwrites a base table")
     args = ap.parse_args()
     st = Settings(n_queue=args.n_queue, truck_share=config.TRUCK_SHARE, sigma=args.noise,
-                  cutins=not args.no_cutins, fuel=args.fuel, shares=SHARES, quiet_absorbers=args.quiet_absorbers)
+                  cutins=not args.no_cutins, fuel=args.fuel, shares=SHARES, quiet_absorbers=args.quiet_absorbers,
+                  date=args.date)
     sfx = ("" if args.fuel == "affine" else "_proportional") + (f"_noise{args.noise:g}" if args.noise > 0 else "") \
         + ("_quiet" if args.quiet_absorbers else "") + ("_nocut" if args.no_cutins else "") \
-        + ("" if args.n_queue == N_QUEUE else f"_n{args.n_queue}")
+        + ("" if args.n_queue == N_QUEUE else f"_n{args.n_queue}") + config.day_suffix(args.date) \
+        + (f"_{args.tag}" if args.tag else "")
 
-    leaders = pd.read_parquet(config.DATA_PROCESSED / "virtual_leaders.parquet")
+    leaders = pd.read_parquet(config.leaders_path(args.date))
     ids = sorted(leaders["leader_id"].unique())[: args.n_leaders]
     jobs = []
     for lid in ids:
         L = leaders[leaders["leader_id"] == lid]
         jobs += [(int(lid), s, L["t"].to_numpy(), L["x"].to_numpy()) for s in range(args.seeds)]
     print(f"{len(jobs)} queues of {st.n_queue} vehicles, shares {list(SHARES)}, noise {st.sigma:g} m/s^2, "
-          f"cut-ins {'on' if st.cutins else 'off'}, {args.workers} worker(s)")
+          f"cut-ins {'on' if st.cutins else 'off'}, day {args.date or config.WAVEX.date}, {args.workers} worker(s)")
 
     results, t0 = [], time.time()
     if args.workers == 1:

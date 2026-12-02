@@ -13,6 +13,10 @@ Sensitivity (paper Sec. 13), each run against the same leaders and seeds, output
     --cutin-rate 2       cut-ins per hour at the safe gap (base: ABSORBER.cutin_rate_safe, 1 per hour)
     --cutin-ell 100      metres of excess gap per e-fold increase in cut-in risk (base: ABSORBER.cutin_ell, 50)
     --configs idm,absorber   skip the switched absorber (not carried forward) to save a third of the time
+    --date 2024-06-12    another day: its virtual leaders (s0c_wavex.py --date) AND its speed field for the
+                         mean-speed feed; outputs end in _<date> (checks/check_days.py)
+    --dt 0.1             time step of the simulation in seconds (base DT = 0.2); outputs end in _dt0.1
+    --tag daycheck       extra output suffix, so a check run never overwrites the base tables
     --ev                 also summarize wheel energy as an electric drivetrain would draw it (outputs end in _ev):
                          positive wheel work minus a share r of the braking energy that regenerative braking
                          returns to the wheels (round trip: wheels -> battery -> wheels), for r in REGEN.
@@ -193,6 +197,7 @@ def factorial_table(runs: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
+    global DT
     ap = argparse.ArgumentParser(description="Private and public fuel effects of the absorbing lead truck")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--n-leaders", type=int, default=None)
@@ -204,7 +209,11 @@ def main() -> None:
     ap.add_argument("--cutin-ell", type=float, default=None, help="m of excess gap per e-fold in cut-in risk")
     ap.add_argument("--configs", default="idm,absorber,switched", help="comma-separated lead-truck configurations")
     ap.add_argument("--ev", action="store_true", help="also summarize electric-drivetrain wheel energy (suffix _ev)")
+    ap.add_argument("--date", default=None, help="day of leaders and speed field (default: config.WAVEX.date)")
+    ap.add_argument("--dt", type=float, default=DT, help=f"simulation time step, s (default {DT})")
+    ap.add_argument("--tag", default="", help="extra output suffix, so a check run never overwrites a base table")
     args = ap.parse_args()
+    dt_base, DT = DT, args.dt            # one_run reads the module-level DT
     truck_e, car_e = (TRUCK_ENERGY_AFFINE, CAR_ENERGY_AFFINE) if args.fuel == "affine" else (TRUCK_ENERGY, CAR_ENERGY)
     suffix = "_affine" if args.fuel == "affine" else ""
     if args.vbar != "ideal":
@@ -215,6 +224,10 @@ def main() -> None:
         suffix += f"_ell{args.cutin_ell:g}"
     if args.ev:
         suffix += "_ev"
+    suffix += config.day_suffix(args.date)
+    if DT != dt_base:
+        suffix += f"_dt{DT:g}"
+    suffix += f"_{args.tag}" if args.tag else ""
     config.TABLES.mkdir(parents=True, exist_ok=True)
 
     amp, omega = design_wave()
@@ -232,14 +245,15 @@ def main() -> None:
     lead_cut = CutinParams(rate_safe=rate_safe, ell=ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0)
     inter_cut = InterCutinParams(rate_safe=rate_safe, ell=ell, t_ref=ab.t_min, s_ref=config.TRUCK.s0,
                                  stay_mean_s=pl.cutter_stay_mean_s, exit_ell=pl.cutter_exit_ell)
-    vbar_fn = make_vbar(args.vbar, build_field(config.WAVEX.date), ab.vbar_window_s)
+    date = args.date or config.WAVEX.date
+    vbar_fn = make_vbar(args.vbar, build_field(date), ab.vbar_window_s)     # the same day as the leaders
     beta = calibrate_beta()
     print(f"beta = {beta:.3f}; {N_CARS} cars behind the platoon; switch at {ab.v_switch_mph} mph; "
           f"fuel model: {args.fuel}; "
           f"mean speed: {args.vbar}; cut-ins {rate_safe * 3600:g}/h at the safe gap, ell {ell:g} m; "
-          f"configurations: {', '.join(cfgs)}")
+          f"configurations: {', '.join(cfgs)}; day {date}; dt {DT:g} s")
 
-    leaders = pd.read_parquet(config.DATA_PROCESSED / "virtual_leaders.parquet")
+    leaders = pd.read_parquet(config.leaders_path(date))
     ids = sorted(leaders["leader_id"].unique())[: args.n_leaders]
     rows, t0 = [], time.time()
     for n, lid in enumerate(ids):

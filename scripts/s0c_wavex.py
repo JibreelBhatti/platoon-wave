@@ -5,7 +5,8 @@ Run from the repo root:
     python3 scripts/s0c_wavex.py                 # uses WAVEX.date from config.py
     python3 scripts/s0c_wavex.py --date 2024-07-09 --n-leaders 200 --seed 0
 
-Outputs
+Outputs (for a day other than WAVEX.date every name gets the suffix _<date>, so the base day's
+figure, table and leaders are never overwritten; see config.leaders_path)
     results/figures/s0c_wavex_timespace.png      Figure 1: time-space diagram with three example virtual leaders
     results/tables/s0c_wavex_wave_stats.csv      amplitude, period, wave speed, congestion share, filled/hole fractions
     data/processed/virtual_leaders.parquet       long format: leader_id, t, x, v (SI units), needs pyarrow
@@ -17,7 +18,7 @@ import argparse
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from platoonwave.config import DATA_PROCESSED, REPO_ROOT, WAVEX
+from platoonwave.config import DATA_PROCESSED, REPO_ROOT, WAVEX, day_suffix, leaders_path
 from platoonwave.wavex import build_field, list_dates, virtual_leaders, wave_stats
 
 FIG_DIR = REPO_ROOT / "results" / "figures"
@@ -64,6 +65,8 @@ def main() -> None:
         sweep()
         return
 
+    sfx = day_suffix(args.date)
+
     # 1. load, orient, trim, fill short gaps
     field = build_field(args.date)
     print(f"{field.date}: {field.n_t} rows x {field.n_x} cols, "
@@ -88,7 +91,7 @@ def main() -> None:
         "frac_congested": s.frac_congested,
         "frac_filled": field.frac_filled,
         "frac_hole": field.frac_hole,
-    }]).to_csv(TAB_DIR / "s0c_wavex_wave_stats.csv", index=False)
+    }]).to_csv(TAB_DIR / f"s0c_wavex_wave_stats{sfx}.csv", index=False)
 
     # 3. virtual leaders
     leaders = virtual_leaders(field, args.n_leaders, seed=args.seed)
@@ -98,7 +101,7 @@ def main() -> None:
     pd.concat(
         [pd.DataFrame({"leader_id": i, "t": L["t"], "x": L["x"], "v": L["v"]}) for i, L in enumerate(leaders)],
         ignore_index=True,
-    ).to_parquet(DATA_PROCESSED / "virtual_leaders.parquet", index=False)
+    ).to_parquet(leaders_path(args.date), index=False)
 
     # 4. Figure 1: time-space diagram, traffic flows left to right
     fig, ax = plt.subplots(figsize=(10, 5))
@@ -115,8 +118,8 @@ def main() -> None:
     ax.set_ylabel("time (min)")
     fig.colorbar(img, ax=ax, label="speed (mph)", pad=0.02)
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "s0c_wavex_timespace.png", dpi=200)
-    print("wrote figure, table, and virtual_leaders.parquet")
+    fig.savefig(FIG_DIR / f"s0c_wavex_timespace{sfx}.png", dpi=200)
+    print(f"wrote figure, table, and {leaders_path(args.date).name}")
 
 
 if __name__ == "__main__":

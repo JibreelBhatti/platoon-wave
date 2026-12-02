@@ -119,10 +119,24 @@ class WaveXGrid:
     # Orientation check: stop-and-go waves on I-24 W move upstream at
     # about 12-13 mph, so wave stripes must slope against traffic.
     expected_wave_speed_mph: float = 12.5   # [SRC gloudemans2023]
-    lane_amplitude_ratio: float = 1.0       # r; [DECIDE J] 1.0 = conservative. Ji et al. 2024 (one day, 2022): ~0.8 for lanes 3-4 vs HOV
+    lane_amplitude_ratio: float = 1.0       # r; NOT USED by any script. Ji et al. 2024 (one day, 2022): ~0.8 for
+                                            # lanes 3-4 vs HOV. Lane 1 has the larger waves, so 1.0 is the generous
+                                            # end, not the conservative one; the day check (checks/check_days.py)
+                                            # brackets the lane effect with smaller-wave days instead.
 
 
 WAVEX = WaveXGrid()
+
+
+def day_suffix(date: str | None) -> str:
+    """Output suffix for a day other than the base day WAVEX.date ('' for the base day, so base outputs keep their names)."""
+    return "" if date is None or date == WAVEX.date else f"_{date}"
+
+
+def leaders_path(date: str | None = None) -> Path:
+    """Virtual leaders of one day, written by s0c_wavex.py. The base day keeps the original file name, so every
+    existing script reads the same file as before; other days get their own file instead of overwriting it."""
+    return DATA_PROCESSED / f"virtual_leaders{day_suffix(date)}.parquet"
 
 
 @dataclass(frozen=True)
@@ -292,6 +306,9 @@ class Matching:
     peak_hours: float = 4.0                  # congested hours a day, per direction  [ASSUMED, WaveX 6-10 am]
     congestion_days_per_yr: float = 260.0    # days with the peak: weekdays  [ASSUMED; WaveX is a weekday]
     reach_depth: int = 100                   # vehicles counted in Experiment A's public saving  [DECIDE, Sec. 9]
+    public_day_factor: float = 0.802         # public saving on the median-amplitude day / 9 July: 1.292 / 1.610 kg per
+                                             #     platoon-mile (results/tables/check_days.csv). 9 July is the largest-wave
+                                             #     day; scaling to the median day is the conservative choice  [SIM check_days, DECIDE D3]
     min_trucks: int = 20_000                 # trucks simulated per table point (precision)
     # Carriers outside the large fleets (Sec. 10). Owner-operators run old trucks and want fast payback.
     owner_operator_share: float = 0.17       # ~350,000 owner-operators [SRC ooida_facts] of ~2.1M active freight tractors [SRC oliverwyman2025]
