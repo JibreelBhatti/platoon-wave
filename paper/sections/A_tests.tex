@@ -4,7 +4,7 @@
 
 The code is a Python package, \texttt{platoonwave}, in the project repository. The driver model is in \texttt{idm.py}, the linearization, transfer function, margin and ring modes are in \texttt{stability.py}, and the simulator is in \texttt{microsim.py}. The acceleration function is vectorized with NumPy so that it updates every vehicle in one call. It floors gaps at 0.1~m to avoid division by zero, and parameters are validated on construction. Fixed constants and their sources are in \texttt{config.py}. The economic model of Section~\ref{sec:payback} is in \texttt{economics.py}, and the WaveX loader, gap filling, wave statistics and virtual leaders of Section~\ref{sec:wavex} are in \texttt{wavex.py}.
 
-The test suite (\texttt{tests/test\_*.py}, 203 tests in total) checks the following properties. Every test is seeded, so the suite gives the same result on every run.
+The test suite (\texttt{tests/test\_*.py}, 209 tests in total) checks the following properties. Every test is seeded, so the suite gives the same result on every run.
 
 \textbf{Driver model.}
 \begin{itemize}
