@@ -109,3 +109,34 @@ Across fleets, cooperative     & 67\% & 79\% & 79\% & none needed & 23.0 & -- \\
 \paragraph{Climate effect.} In the base case the recommended design saves 10.4~kt of CO$_2$ a year on the corridor in the long run, 1.6\% of its trucks' emissions: 4.2~kt from drafting, 0.4~kt from the equipped trucks' own smoothing, and 5.8~kt from the traffic behind the absorbers. Under the business-day profile, after the rebate, it saves 19.8~kt (3.1\%). The base case takes the conservative end of several ranges, the fuel price and the smoothing and public savings among them, and the public saving is taken from the median-amplitude day, where it is lower (Section~\ref{sec:sens-days}): across 10{,}000 draws of all inputs, the recommended design ends with at least half the corridor's trucks equipped in 61\% of draws and saves a median of 17~kt a year (Section~\ref{sec:sens-adoption}). The base case therefore supports the interoperability standard, and a one-time rebate only where a tipping point can be shown to exist; Section~\ref{sec:future} returns to how to check. Section~\ref{sec:climate} puts these numbers in context and Section~\ref{sec:sens-adoption} gives their uncertainty.
 
 \paragraph{Limitations.} The corridor is modelled as one direction of uniform traffic, with platoons of two. Trucks entering or leaving midway are covered only by the shorter corridor lengths of Section~\ref{sec:sens-adoption}. Each carrier is assumed to know the adoption level and to respond to it; in practice adoption would move more slowly and with less information, which would make a tipping point harder to see but not change where adoption can settle. The arrival profile is assumed, not measured on I-24.
+
+\subsection{Each technology on its own}
+\label{sec:adoption-single}
+
+The design bundles two technologies, but they need not come together. Absorbing runs on the radar and adaptive cruise control that platooning is built on, so it could be sold alone, as software. Why bundle them? Our aim is the largest public benefit that private choices will deliver, and carriers are assumed to care only about their own costs. The case for the bundle therefore has to rest on private incentives. It does: each technology fails on its own, for a different private reason, and each repairs the other's failure. We test this by running the adoption model of this section for platooning without the absorbing mode, for absorbing without platooning, and for the bundle (Table~\ref{tab:single}; \texttt{scripts/s11c\_single.py}). Platooning alone keeps every input of the base case except the smoothing values, which are zero, and its coupled uptime in congestion, which is the 0.282 behind a human-driven lead truck (Section~\ref{sec:results-uptime}), so it is not charged absorbing's small uptime cost. Absorbing alone has no drafting and no platooning subscription; it keeps the \$100 a year for maintenance and training and, for older trucks, the \$1{,}750 for collision avoidance and adaptive cruise. Its price is unknown, so we sweep it from free to the kit's \$1{,}050.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Corridor trucks equipped} & & \multicolumn{2}{c}{CO$_2$ saved (kt a year)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){5-6}
+Design & today & long run & Rebate & traffic behind & total \\
+\midrule
+Bundle (recommended)        & [\,] & [\,] & [\,] & [\,] & [\,] \\
+Platooning only             & [\,] & [\,] & [\,] & [\,] & [\,] \\
+Absorbing only, \$1{,}050   & [\,] & [\,] & [\,] & [\,] & [\,] \\
+Absorbing only, free        & [\,] & [\,] & [\,] & [\,] & [\,] \\
+\bottomrule
+\end{tabular}
+\caption{Adoption and corridor CO$_2$ for each technology on its own and for the bundle, base case, flat profile; any-fleet, self-interested pairing wherever pairing applies. [Business-day profile.] Computed by \texttt{scripts/s11c\_single.py}.}
+\label{tab:single}
+\end{table}
+
+\paragraph{Platooning alone does not start.} With no trucks equipped, a platooning kit has no partner and earns nothing, so [no truck equips at any kit price]. This is the cold start of every product whose value comes from other users. Real traffic makes it worse. Daimler ended its platooning programme after finding real-world savings near 1\% \citep{commercialmotor2019}, and savings that shrank further whenever the platoon disconnected and the trucks had to accelerate to reconnect \citep{ccj2019daimler}. Those disconnections happen in congestion, which is exactly where absorbing earns.
+
+\paragraph{Absorbing alone caps itself.} Absorbing pays a truck from the first day, with no partner. But its private value is small, about \$315 a year at a 10\% congested share, concentrated in trucks that drive in congestion, and it falls as more trucks absorb (Section~\ref{sec:penetration}). Most of its value goes to the traffic behind, 5--7 times the trucks' own saving per congested mile (Sections~\ref{sec:results-reach} and~\ref{sec:sens-days}), and a seller can charge only for the private part. In the price sweep, absorbing alone delivers as large a saving to the traffic behind as the bundle only if the software costs less than \$[\,X\,] a truck [\$[\,Y\,] under the business-day profile], and it never matches the bundle's total saving, because it has no drafting.
+
+\paragraph{The bundle repairs both.} The two technologies earn in different traffic: drafting while traffic flows, absorbing in the stop-and-go that breaks platoons apart, so the kit is never idle. Absorbing gives the first trucks a reason to buy before partners exist, and the partner value of platooning then rises as the smoothing value falls, carrying adoption past the point where absorbing alone would stall. A platooning vendor has its own reason to include the absorbing mode, because it solves the vendor's cold start at the cost of software on hardware already installed; the public benefit reaches the road inside a product someone profits from selling. And once a truck is equipped, absorbing always pays it: the fuel it saves outweighs the uptime it costs by an order of magnitude (Section~\ref{sec:results-private-public}), so the saving to the traffic behind needs no enforcement.
+
+\paragraph{Limits of this comparison.} The seller argument is not modelled: we assume the bundle is offered at the kit's price and do not model a market for standalone software. If smoothing software were sold below the break-even price, absorbing alone would equip more trucks and save the traffic behind more than the bundle, though not necessarily more in total; adding absorbing to every truck's adaptive cruise as a manufacturer default would then complement the bundle rather than compete with it (Section~\ref{sec:future-directions}).
